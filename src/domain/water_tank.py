@@ -18,3 +18,11 @@ class WaterTank:
     
     def physical_capacity(self) -> float:
         return self.liters_per_centimeter() * self._height
+    
+    def current_volume(self, level: float) -> float:
+        if not 0 <= level <= self._height:
+            raise ValueError(
+                "Water level must be between zero and tank height"
+            )
+
+        return self.liters_per_centimeter() * level

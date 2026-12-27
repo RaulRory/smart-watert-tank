@@ -60,3 +60,36 @@ def test_should_calculate_physical_capacity(length: float, width: float, height:
 
     # Then
     assert result == pytest.approx(expected)
+
+@pytest.mark.parametrize(
+    "level, expected",
+    [
+        (0, 0.0),
+        (1, 14.5),
+        (20, 290.0),
+        (26, 377.0),
+        (47, 681.5),
+        (59, 855.5),
+        (61, 884.5),
+        (62.5, 906.25),
+        (67, 971.5),
+    ],
+)
+def test_should_calculate_current_volume(level: float, expected: float) -> None:
+    # Given
+    tank = WaterTank(125, 116, 67)
+
+    # When
+    result = tank.current_volume(level)
+
+    # Then
+    assert result == pytest.approx(expected)
+
+@pytest.mark.parametrize("level", [-1, 68])
+def test_should_reject_invalid_water_level(level: float) -> None:
+    # Given
+    tank = WaterTank(125, 116, 67)
+
+    # When / Then
+    with pytest.raises(ValueError):
+        tank.current_volume(level)
