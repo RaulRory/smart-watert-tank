@@ -15,3 +15,6 @@ class WaterTank:
 
     def liters_per_centimeter(self) -> float:
         return self._length * self._width / self.CUBIC_CENTIMETERS_PER_LITER
+    
+    def physical_capacity(self) -> float:
+        return self.liters_per_centimeter() * self._height

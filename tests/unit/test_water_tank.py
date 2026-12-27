@@ -39,4 +39,24 @@ def test_should_calculate_liters_per_centimeter_for_another_tank() -> None:
 def test_should_reject_invalid_dimensions(length: float, width: float, height: float) -> None:
     with pytest.raises(ValueError):
         WaterTank(length=length, width=width, height=height)
- 
+
+
+@pytest.mark.parametrize(
+    "length, width, height, expected",
+    [
+        (125, 116, 67, 971.5),
+        (100, 100, 100, 1000.0),
+        (50, 50, 50, 125.0),
+        (80, 60, 40, 192.0),
+        (10, 10, 10, 1.0),
+    ],
+)
+def test_should_calculate_physical_capacity(length: float, width: float, height: float, expected: float) -> None:
+    # Given
+    tank = WaterTank(length, width, height)
+
+    # When
+    result = tank.physical_capacity()
+
+    # Then
+    assert result == pytest.approx(expected)
