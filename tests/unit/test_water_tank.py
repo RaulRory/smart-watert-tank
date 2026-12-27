@@ -1,3 +1,4 @@
+import pytest
 from src.domain.water_tank import WaterTank
 
 
@@ -21,3 +22,21 @@ def test_should_calculate_liters_per_centimeter_for_another_tank() -> None:
 
     # Then
     assert result == 10
+    
+
+@pytest.mark.parametrize(
+    "length, width, height",
+    [
+        (-125, 116, 67),
+        (0, 116, 67),
+        (125, -116, 67),
+        (125, 0, 67),
+        (125, 116, -67),
+        (125, 116, 0),
+    ],
+)
+
+def test_should_reject_invalid_dimensions(length: float, width: float, height: float) -> None:
+    with pytest.raises(ValueError):
+        WaterTank(length=length, width=width, height=height)
+ 
