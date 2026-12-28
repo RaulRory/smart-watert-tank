@@ -326,3 +326,85 @@ def test_should_reject_invalid_level_when_estimating_time(
     # When / Then
     with pytest.raises(ValueError):
         tank.filling_time_minutes(level, flow_rate)
+        
+@pytest.mark.parametrize(
+    "level, net_flow_lph, expected",
+    [
+        (59, 50.75, 60.0),
+        (59, 101.5, 30.0),
+        (59, 25.375, 120.0),
+        (61, 21.75, 60.0),
+        (62, 7.25, 60.0),
+        (62.5, 460, 0.0),
+        (67, 460, 0.0),
+    ],
+)
+def test_should_calculate_time_until_overflow(level: float, net_flow_lph: float, expected: float) -> None:
+    # Given
+    tank = WaterTank(125, 116, 67, 62.5, 59)
+
+    # When
+    result = tank.time_until_overflow_minutes(
+        level,
+        net_flow_lph,
+    )
+
+    # Then
+    assert result == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("net_flow_lph", [0, -100, -460])
+def test_should_return_none_when_overflow_is_not_predicted(
+    net_flow_lph: float,
+) -> None:
+    # Given
+    tank = WaterTank(125, 116, 67, 62.5, 59)
+
+    # When
+    result = tank.time_until_overflow_minutes(
+        59,
+        net_flow_lph,
+    )
+
+    # Then
+    assert result is None
+    
+@pytest.mark.parametrize(
+    "level, net_flow_lph",
+    [
+        (62.5, 460),
+        (62.5, 0),
+        (62.5, -100),
+        (67, 0),
+    ],
+)
+def test_should_return_zero_when_overflow_level_is_reached(level: float, net_flow_lph: float) -> None:
+    # Given
+    tank = WaterTank(125, 116, 67, 62.5, 59)
+
+    # When
+    result = tank.time_until_overflow_minutes(
+        level,
+        net_flow_lph,
+    )
+
+    # Then
+    assert result == 0.0
+
+@pytest.mark.parametrize(
+    "level, net_flow_lph",
+    [
+        (-1, 460),
+        (68, 460),
+        (-1, 0),
+        (68, 0),
+    ],
+)
+def test_should_reject_invalid_level_when_estimating_overflow(level: float, net_flow_lph: float) -> None:
+    tank = WaterTank(125, 116, 67, 62.5, 59)
+
+    with pytest.raises(ValueError):
+        tank.time_until_overflow_minutes(
+            level,
+            net_flow_lph,
+        )

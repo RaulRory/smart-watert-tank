@@ -54,9 +54,10 @@ class WaterTank:
         return self.volume_at(self._operational_height)
 
     def remaining_volume(self, level: float) -> float:
-        remaining = self.operational_capacity() - self.volume_at(level)
-
-        return max(0.0, remaining)
+        return self._remaining_volume_until(
+            level,
+            self.operational_capacity(),
+        )
 
     def fill_percentage(self, level: float) -> float:
         return (
@@ -69,14 +70,52 @@ class WaterTank:
             raise ValueError("Invalid water level")
 
 
-    def filling_time_minutes(self, level: float, net_flow_lph: float) -> float | None:
+    def filling_time_minutes(
+        self,
+        level: float,
+        net_flow_lph: float,
+    ) -> float | None:
         remaining = self.remaining_volume(level)
 
-        if remaining == 0:
+        return self._estimate_time_minutes(
+            remaining,
+            net_flow_lph,
+        )
+
+    def time_until_overflow_minutes(
+        self,
+        level: float,
+        net_flow_lph: float,
+    ) -> float | None:
+        remaining = self._remaining_volume_until(
+            level,
+            self.overflow_capacity(),
+        )
+
+        return self._estimate_time_minutes(
+            remaining,
+            net_flow_lph,
+        )
+
+    def _remaining_volume_until(
+        self,
+        level: float,
+        target_volume: float,
+    ) -> float:
+        return max(
+            0.0,
+            target_volume - self.volume_at(level),
+        )
+
+    @staticmethod
+    def _estimate_time_minutes(
+        remaining_volume: float,
+        net_flow_lph: float,
+    ) -> float | None:
+        if remaining_volume == 0:
             return 0.0
 
         if net_flow_lph <= 0:
             return None
 
-        return (remaining / net_flow_lph) * 60
-
+        return (remaining_volume / net_flow_lph) * 60
