@@ -4,7 +4,9 @@ from src.domain.water_tank import WaterTank
 
 def test_should_calculate_liters_per_centimeter() -> None:
     # Given
-    tank = WaterTank(length=125, width=116, height=67, overflow_height=62.5)
+    tank = WaterTank(
+        length=125, width=116, height=67, overflow_height=62.5, operational_height=59
+    )
 
     # When
     result = tank.liters_per_centimeter()
@@ -15,7 +17,9 @@ def test_should_calculate_liters_per_centimeter() -> None:
 
 def test_should_calculate_liters_per_centimeter_for_another_tank() -> None:
     # Given
-    tank = WaterTank(length=100, width=100, height=100, overflow_height=90)
+    tank = WaterTank(
+        length=100, width=100, height=100, overflow_height=90, operational_height=80
+    )
 
     # When
     result = tank.liters_per_centimeter()
@@ -37,8 +41,14 @@ def test_should_calculate_liters_per_centimeter_for_another_tank() -> None:
 )
 
 def test_should_reject_invalid_dimensions(length: float, width: float, height: float) -> None:
-    with pytest.raises(ValueError):
-        WaterTank(length=length, width=width, height=height, overflow_height=0)
+    with pytest.raises(ValueError, match="Dimensions must be greater than zero"):
+        WaterTank(
+            length=length,
+            width=width,
+            height=height,
+            overflow_height=62.5,
+            operational_height=59,
+        )
 
 
 @pytest.mark.parametrize(
@@ -53,7 +63,9 @@ def test_should_reject_invalid_dimensions(length: float, width: float, height: f
 )
 def test_should_calculate_physical_capacity(length: float, width: float, height: float, expected: float) -> None:
     # Given
-    tank = WaterTank(length, width, height, overflow_height=height / 2)
+    tank = WaterTank(
+        length, width, height, overflow_height=height / 2, operational_height=height / 4
+    )
 
     # When
     result = tank.physical_capacity()
@@ -77,7 +89,7 @@ def test_should_calculate_physical_capacity(length: float, width: float, height:
 )
 def test_should_calculate_current_volume(level: float, expected: float) -> None:
     # Given
-    tank = WaterTank(125, 116, 67, overflow_height=62.5)
+    tank = WaterTank(125, 116, 67, overflow_height=62.5, operational_height=59)
 
     # When
     result = tank.current_volume(level)
@@ -88,7 +100,7 @@ def test_should_calculate_current_volume(level: float, expected: float) -> None:
 @pytest.mark.parametrize("level", [-1, 68])
 def test_should_reject_invalid_water_level(level: float) -> None:
     # Given
-    tank = WaterTank(125, 116, 67, overflow_height=62.5)
+    tank = WaterTank(125, 116, 67, overflow_height=62.5, operational_height=59)
 
     # When / Then
     with pytest.raises(ValueError):
@@ -96,7 +108,9 @@ def test_should_reject_invalid_water_level(level: float) -> None:
 
 def test_should_calculate_overflow_capacity() -> None:
     # Given
-    tank = WaterTank(length=125, width=116, height=67, overflow_height=62.5)
+    tank = WaterTank(
+        length=125, width=116, height=67, overflow_height=62.5, operational_height=59
+    )
 
     # When
     result = tank.overflow_capacity()
@@ -120,5 +134,54 @@ def test_should_reject_invalid_overflow_height(overflow_height: float) -> None:
     height = 67
 
     # When / Then
-    with pytest.raises(ValueError):
-        WaterTank(length=length, width=width, height=height, overflow_height=overflow_height)
+    with pytest.raises(ValueError, match="Overflow height must be between zero"):
+        WaterTank(
+            length=length,
+            width=width,
+            height=height,
+            overflow_height=overflow_height,
+            operational_height=59,
+        )
+        
+def test_should_calculate_operational_capacity() -> None:
+    # Given
+    tank = WaterTank(length=125, width=116, height=67, overflow_height=62.5, operational_height=59)
+
+    # When
+    result = tank.operational_capacity()
+
+    # Then
+    assert result == 855.5
+
+@pytest.mark.parametrize(
+    "length, width, height, overflow_height, operational_height, expected",
+    [
+        (125, 116, 67, 62.5, 59, 855.5),
+        (100, 100, 100, 90, 80, 800.0),
+        (50, 50, 50, 45, 40, 100.0),
+        (80, 60, 40, 35, 30, 144.0),
+        (125, 116, 67, 62.5, 62.4, 904.8),
+    ],
+)
+def test_should_calculate_operational_capacity(
+    length: float,
+    width: float,
+    height: float,
+    overflow_height: float,
+    operational_height: float,
+    expected: float,
+) -> None:
+    # Given
+    tank = WaterTank(
+        length=length,
+        width=width,
+        height=height,
+        overflow_height=overflow_height,
+        operational_height=operational_height,
+    )
+
+    # When
+    result = tank.operational_capacity()
+
+    # Then
+    assert result == pytest.approx(expected)
