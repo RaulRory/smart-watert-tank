@@ -1,27 +1,30 @@
+import math
+
 class WaterTank:
     CUBIC_CENTIMETERS_PER_LITER = 1000
 
-    def __init__(self, 
-                 length: float, 
-                 width: float, 
-                 height: float, 
-                 overflow_height: float, 
-                 operational_height: float,
-                 ) -> None:
-        
-        if length <= 0 or width <= 0 or height <= 0:
-            raise ValueError("Dimensions must be greater than zero")
+    def __init__(
+        self,
+        length: float,
+        width: float,
+        height: float,
+        overflow_height: float,
+        operational_height: float,
+    ) -> None:
+        if not all(
+            math.isfinite(value) and value > 0
+            for value in (length, width, height)
+        ):
+            raise ValueError(
+                "Dimensions must be finite and greater than zero"
+            )
 
         if not 0 < overflow_height < height:
-            raise ValueError(
-                "Overflow height must be between zero and tank height"
-            )
+            raise ValueError("Invalid overflow height")
 
         if not 0 < operational_height < overflow_height:
-            raise ValueError(
-                "Operational height must be between zero and overflow height"
-            )
-    
+            raise ValueError("Invalid operational height")
+
         self._length = length
         self._width = width
         self._height = height
@@ -36,8 +39,15 @@ class WaterTank:
     def overflow_height(self) -> float:
         return self._overflow_height
 
+    def validate_level(self, level: float) -> None:
+        if not 0 <= level <= self._height:
+            raise ValueError("Invalid water level")
+
     def liters_per_centimeter(self) -> float:
-        return self._length * self._width / self.CUBIC_CENTIMETERS_PER_LITER
+        return (
+            self._length * self._width
+            / self.CUBIC_CENTIMETERS_PER_LITER
+        )
 
     def volume_at(self, level: float) -> float:
         self.validate_level(level)
@@ -64,11 +74,6 @@ class WaterTank:
             self.volume_at(level)
             / self.operational_capacity()
         ) * 100
-
-    def validate_level(self, level: float) -> None:
-        if not 0 <= level <= self._height:
-            raise ValueError("Invalid water level")
-
 
     def filling_time_minutes(
         self,
@@ -112,6 +117,9 @@ class WaterTank:
         remaining_volume: float,
         net_flow_lph: float,
     ) -> float | None:
+        if not math.isfinite(net_flow_lph):
+            raise ValueError("Net flow rate must be finite")
+
         if remaining_volume == 0:
             return 0.0
 

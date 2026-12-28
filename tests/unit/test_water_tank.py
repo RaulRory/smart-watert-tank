@@ -46,7 +46,9 @@ def test_should_calculate_liters_per_centimeter_for_another_tank() -> None:
 )
 
 def test_should_reject_invalid_dimensions(length: float, width: float, height: float) -> None:
-    with pytest.raises(ValueError, match="Dimensions must be greater than zero"):
+    with pytest.raises(
+        ValueError, match="Dimensions must be finite and greater than zero"
+    ):
         WaterTank(
             length=length,
             width=width,
@@ -130,7 +132,7 @@ def test_should_reject_invalid_overflow_height(overflow_height: float) -> None:
     height = 67
 
     # When / Then
-    with pytest.raises(ValueError, match="Overflow height must be between zero"):
+    with pytest.raises(ValueError, match="Invalid overflow height"):
         WaterTank(
             length=length,
             width=width,
@@ -408,3 +410,51 @@ def test_should_reject_invalid_level_when_estimating_overflow(level: float, net_
             level,
             net_flow_lph,
         )
+
+@pytest.mark.parametrize(
+    "invalid_value",
+    [
+        float("nan"),
+        float("inf"),
+        float("-inf"),
+    ],
+)
+@pytest.mark.parametrize(
+    "dimension",
+    ["length", "width", "height"],
+)
+def test_should_reject_non_finite_dimensions(invalid_value: float, dimension: str) -> None:
+    # Given
+    dimensions = {
+        "length": 125.0,
+        "width": 116.0,
+        "height": 67.0,
+    }
+
+    dimensions[dimension] = invalid_value
+
+    # When / Then
+    with pytest.raises(ValueError):
+        WaterTank(
+            **dimensions,
+            overflow_height=62.5,
+            operational_height=59,
+        )
+
+
+@pytest.mark.parametrize("net_flow_lph", [float("nan"), float("inf"), float("-inf")])
+@pytest.mark.parametrize("level", [26, 59])
+def test_should_reject_non_finite_flow_when_estimating_filling_time(
+    tank: WaterTank, level: float, net_flow_lph: float
+) -> None:
+    with pytest.raises(ValueError, match="Net flow rate must be finite"):
+        tank.filling_time_minutes(level, net_flow_lph)
+
+
+@pytest.mark.parametrize("net_flow_lph", [float("nan"), float("inf"), float("-inf")])
+@pytest.mark.parametrize("level", [26, 62.5])
+def test_should_reject_non_finite_flow_when_estimating_overflow(
+    tank: WaterTank, level: float, net_flow_lph: float
+) -> None:
+    with pytest.raises(ValueError, match="Net flow rate must be finite"):
+        tank.time_until_overflow_minutes(level, net_flow_lph)
