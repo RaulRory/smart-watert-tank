@@ -217,3 +217,41 @@ def test_should_calculate_remaining_volume(
 
     # Then
     assert result == pytest.approx(expected)
+
+
+
+@pytest.mark.parametrize(
+    "level, expected",
+    [
+        (0, 0.0),
+        (14.75, 25.0),
+        (29.5, 50.0),
+        (44.25, 75.0),
+        (59, 100.0),
+        (61, 103.38983050847457),
+        (67, 113.55932203389831),
+    ],
+)
+def test_should_calculate_fill_percentage(
+    level: float,
+    expected: float,
+) -> None:
+    # Given
+    tank = WaterTank(125, 116, 67, 62.5, 59)
+
+    # When
+    result = tank.fill_percentage(level)
+
+    # Then
+    assert result == pytest.approx(expected)
+
+@pytest.mark.parametrize("level", [-1, 68])
+def test_should_reject_invalid_level_when_calculating_percentage(
+    level: float,
+) -> None:
+    # Given
+    tank = WaterTank(125, 116, 67, 62.5, 59)
+
+    # When / Then
+    with pytest.raises(ValueError):
+        tank.fill_percentage(level)

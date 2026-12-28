@@ -50,3 +50,9 @@ class WaterTank:
         remaining = self.operational_capacity() - self.volume_at(level)
 
         return max(0.0, remaining)
+
+    def fill_percentage(self, level: float) -> float:
+        return (
+            self.volume_at(level)
+            / self.operational_capacity()
+        ) * 100
