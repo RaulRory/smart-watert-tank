@@ -31,19 +31,17 @@ class WaterTank:
     def liters_per_centimeter(self) -> float:
         return self._length * self._width / self.CUBIC_CENTIMETERS_PER_LITER
 
-    def physical_capacity(self) -> float:
-        return self.liters_per_centimeter() * self._height
-
-    def current_volume(self, level: float) -> float:
+    def volume_at(self, level: float) -> float:
         if not 0 <= level <= self._height:
-            raise ValueError(
-                "Water level must be between zero and tank height"
-            )
+            raise ValueError("Invalid water level")
 
         return self.liters_per_centimeter() * level
 
+    def physical_capacity(self) -> float:
+        return self.volume_at(self._height)
+
     def overflow_capacity(self) -> float:
-        return self.current_volume(self._overflow_height)
+        return self.volume_at(self._overflow_height)
 
     def operational_capacity(self) -> float:
-        return self.current_volume(self._operational_height)
+        return self.volume_at(self._operational_height)

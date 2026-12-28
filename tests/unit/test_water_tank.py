@@ -87,12 +87,12 @@ def test_should_calculate_physical_capacity(length: float, width: float, height:
         (67, 971.5),
     ],
 )
-def test_should_calculate_current_volume(level: float, expected: float) -> None:
+def test_should_calculate_volume_at_level(level: float, expected: float) -> None:
     # Given
     tank = WaterTank(125, 116, 67, overflow_height=62.5, operational_height=59)
 
     # When
-    result = tank.current_volume(level)
+    result = tank.volume_at(level)
 
     # Then
     assert result == pytest.approx(expected)
@@ -104,7 +104,7 @@ def test_should_reject_invalid_water_level(level: float) -> None:
 
     # When / Then
     with pytest.raises(ValueError):
-        tank.current_volume(level)
+        tank.volume_at(level)
 
 def test_should_calculate_overflow_capacity() -> None:
     # Given
