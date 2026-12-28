@@ -1,5 +1,7 @@
 import pytest
+
 from src.domain.water_tank import WaterTank
+
 
 def test_should_calculate_liters_per_centimeter(tank: WaterTank) -> None:
     # When
@@ -20,7 +22,7 @@ def test_should_calculate_liters_per_centimeter_for_another_tank() -> None:
 
     # Then
     assert result == 10
-    
+
 
 @pytest.mark.parametrize(
     "length, width, height",
@@ -33,8 +35,9 @@ def test_should_calculate_liters_per_centimeter_for_another_tank() -> None:
         (125, 116, 0),
     ],
 )
-
-def test_should_reject_invalid_dimensions(length: float, width: float, height: float) -> None:
+def test_should_reject_invalid_dimensions(
+    length: float, width: float, height: float
+) -> None:
     with pytest.raises(
         ValueError, match="Dimensions must be finite and greater than zero"
     ):
@@ -57,7 +60,9 @@ def test_should_reject_invalid_dimensions(length: float, width: float, height: f
         (10, 10, 10, 1.0),
     ],
 )
-def test_should_calculate_physical_capacity(length: float, width: float, height: float, expected: float) -> None:
+def test_should_calculate_physical_capacity(
+    length: float, width: float, height: float, expected: float
+) -> None:
     # Given
     tank = WaterTank(
         length, width, height, overflow_height=height / 2, operational_height=height / 4
@@ -68,6 +73,7 @@ def test_should_calculate_physical_capacity(length: float, width: float, height:
 
     # Then
     assert result == pytest.approx(expected)
+
 
 @pytest.mark.parametrize(
     "level, expected",
@@ -92,11 +98,13 @@ def test_should_calculate_volume_at_level(
     # Then
     assert result == pytest.approx(expected)
 
+
 @pytest.mark.parametrize("level", [-1, 68])
 def test_should_reject_invalid_water_level(tank: WaterTank, level: float) -> None:
     # When / Then
     with pytest.raises(ValueError):
         tank.volume_at(level)
+
 
 def test_should_calculate_overflow_capacity(tank: WaterTank) -> None:
     # When
@@ -104,6 +112,7 @@ def test_should_calculate_overflow_capacity(tank: WaterTank) -> None:
 
     # Then
     assert result == 906.25
+
 
 @pytest.mark.parametrize(
     "overflow_height",
@@ -129,7 +138,8 @@ def test_should_reject_invalid_overflow_height(overflow_height: float) -> None:
             overflow_height=overflow_height,
             operational_height=59,
         )
-        
+
+
 @pytest.mark.parametrize(
     "length, width, height, overflow_height, operational_height, expected",
     [
@@ -162,7 +172,8 @@ def test_should_calculate_operational_capacity(
 
     # Then
     assert result == pytest.approx(expected)
-    
+
+
 @pytest.mark.parametrize(
     "level",
     [59, 61, 62.5, 67],
@@ -175,7 +186,8 @@ def test_should_return_zero_when_operational_limit_is_reached(
 
     # Then
     assert result == 0.0
-    
+
+
 @pytest.mark.parametrize("level", [-1, 68])
 def test_should_reject_invalid_level_when_calculating_remaining_volume(
     tank: WaterTank, level: float
@@ -183,6 +195,7 @@ def test_should_reject_invalid_level_when_calculating_remaining_volume(
     # When / Then
     with pytest.raises(ValueError):
         tank.remaining_volume(level)
+
 
 @pytest.mark.parametrize(
     "level, expected",
@@ -210,7 +223,6 @@ def test_should_calculate_remaining_volume(
     assert result == pytest.approx(expected)
 
 
-
 @pytest.mark.parametrize(
     "level, expected",
     [
@@ -234,6 +246,7 @@ def test_should_calculate_fill_percentage(
     # Then
     assert result == pytest.approx(expected)
 
+
 @pytest.mark.parametrize("level", [-1, 68])
 def test_should_reject_invalid_level_when_calculating_percentage(
     tank: WaterTank,
@@ -242,6 +255,7 @@ def test_should_reject_invalid_level_when_calculating_percentage(
     # When / Then
     with pytest.raises(ValueError):
         tank.fill_percentage(level)
+
 
 @pytest.mark.parametrize(
     "flow_rate",
@@ -256,7 +270,8 @@ def test_should_return_none_when_filling_is_not_possible(
 
     # Then
     assert result is None
-    
+
+
 @pytest.mark.parametrize(
     "level, flow_rate",
     [
@@ -278,6 +293,7 @@ def test_should_return_zero_when_target_is_reached(
 
     # Then
     assert result == 0.0
+
 
 @pytest.mark.parametrize(
     "level, flow_rate, expected",
@@ -302,6 +318,7 @@ def test_should_calculate_filling_time(
     # Then
     assert result == pytest.approx(expected)
 
+
 @pytest.mark.parametrize(
     "level, flow_rate",
     [
@@ -317,7 +334,8 @@ def test_should_reject_invalid_level_when_estimating_time(
     # When / Then
     with pytest.raises(ValueError):
         tank.filling_time_minutes(level, flow_rate)
-        
+
+
 @pytest.mark.parametrize(
     "level, net_flow_lph, expected",
     [
@@ -356,7 +374,8 @@ def test_should_return_none_when_overflow_is_not_predicted(
 
     # Then
     assert result is None
-    
+
+
 @pytest.mark.parametrize(
     "level, net_flow_lph",
     [
@@ -378,6 +397,7 @@ def test_should_return_zero_when_overflow_level_is_reached(
     # Then
     assert result == 0.0
 
+
 @pytest.mark.parametrize(
     "level, net_flow_lph",
     [
@@ -396,6 +416,7 @@ def test_should_reject_invalid_level_when_estimating_overflow(
             net_flow_lph,
         )
 
+
 @pytest.mark.parametrize(
     "invalid_value",
     [
@@ -408,7 +429,9 @@ def test_should_reject_invalid_level_when_estimating_overflow(
     "dimension",
     ["length", "width", "height"],
 )
-def test_should_reject_non_finite_dimensions(invalid_value: float, dimension: str) -> None:
+def test_should_reject_non_finite_dimensions(
+    invalid_value: float, dimension: str
+) -> None:
     # Given
     dimensions = {
         "length": 125.0,

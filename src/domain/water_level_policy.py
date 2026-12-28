@@ -1,9 +1,15 @@
-from src.domain.water_tank import WaterTank
 from src.domain.water_level_status import WaterLevelStatus
+from src.domain.water_tank import WaterTank
 
 
 class WaterLevelPolicy:
-    def __init__(self, tank: WaterTank, low_level: float, almost_full_level: float, critical_level: float) -> None:
+    def __init__(
+        self,
+        tank: WaterTank,
+        low_level: float,
+        almost_full_level: float,
+        critical_level: float,
+    ) -> None:
         if not (
             0
             < low_level
@@ -13,7 +19,6 @@ class WaterLevelPolicy:
             < tank.overflow_height
         ):
             raise ValueError("Invalid water level thresholds")
-        
 
         self._tank = tank
         self._low_level = low_level
@@ -22,7 +27,7 @@ class WaterLevelPolicy:
 
     def classify(self, level: float) -> str:
         self._tank.validate_level(level)
-        
+
         if level >= self._tank.overflow_height:
             return WaterLevelStatus.OVERFLOW
 

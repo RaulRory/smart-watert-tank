@@ -1,5 +1,6 @@
 import math
 
+
 class WaterTank:
     CUBIC_CENTIMETERS_PER_LITER = 1000
 
@@ -12,12 +13,9 @@ class WaterTank:
         operational_height: float,
     ) -> None:
         if not all(
-            math.isfinite(value) and value > 0
-            for value in (length, width, height)
+            math.isfinite(value) and value > 0 for value in (length, width, height)
         ):
-            raise ValueError(
-                "Dimensions must be finite and greater than zero"
-            )
+            raise ValueError("Dimensions must be finite and greater than zero")
 
         if not 0 < overflow_height < height:
             raise ValueError("Invalid overflow height")
@@ -44,10 +42,7 @@ class WaterTank:
             raise ValueError("Invalid water level")
 
     def liters_per_centimeter(self) -> float:
-        return (
-            self._length * self._width
-            / self.CUBIC_CENTIMETERS_PER_LITER
-        )
+        return self._length * self._width / self.CUBIC_CENTIMETERS_PER_LITER
 
     def volume_at(self, level: float) -> float:
         self.validate_level(level)
@@ -70,10 +65,7 @@ class WaterTank:
         )
 
     def fill_percentage(self, level: float) -> float:
-        return (
-            self.volume_at(level)
-            / self.operational_capacity()
-        ) * 100
+        return (self.volume_at(level) / self.operational_capacity()) * 100
 
     def filling_time_minutes(
         self,

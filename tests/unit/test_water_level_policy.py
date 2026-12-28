@@ -1,8 +1,8 @@
 import pytest
 
-from src.domain.water_tank import WaterTank
 from src.domain.water_level_policy import WaterLevelPolicy
 from src.domain.water_level_status import WaterLevelStatus
+from src.domain.water_tank import WaterTank
 
 
 @pytest.fixture
@@ -44,6 +44,7 @@ def test_should_classify_water_level(
     # Then
     assert result == expected
 
+
 @pytest.mark.parametrize(
     "low, almost_full, critical",
     [
@@ -70,6 +71,7 @@ def test_should_reject_invalid_policy_configuration(
             almost_full_level=almost_full,
             critical_level=critical,
         )
+
 
 @pytest.mark.parametrize("level", [-1, 68])
 def test_should_reject_invalid_water_level(
