@@ -28,12 +28,19 @@ class WaterTank:
         self._overflow_height = overflow_height
         self._operational_height = operational_height
 
+    @property
+    def operational_height(self) -> float:
+        return self._operational_height
+
+    @property
+    def overflow_height(self) -> float:
+        return self._overflow_height
+
     def liters_per_centimeter(self) -> float:
         return self._length * self._width / self.CUBIC_CENTIMETERS_PER_LITER
 
     def volume_at(self, level: float) -> float:
-        if not 0 <= level <= self._height:
-            raise ValueError("Invalid water level")
+        self.validate_level(level)
 
         return self.liters_per_centimeter() * level
 
@@ -56,3 +63,7 @@ class WaterTank:
             self.volume_at(level)
             / self.operational_capacity()
         ) * 100
+
+    def validate_level(self, level: float) -> None:
+        if not 0 <= level <= self._height:
+            raise ValueError("Invalid water level")

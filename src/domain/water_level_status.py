@@ -1,0 +1,7 @@
+class WaterLevelStatus:
+    LOW_LEVEL = "LOW_LEVEL"
+    NORMAL = "NORMAL"
+    ALMOST_FULL = "ALMOST_FULL"
+    FULL = "FULL"
+    CRITICAL = "CRITICAL"
+    OVERFLOW = "OVERFLOW"
