@@ -67,3 +67,16 @@ class WaterTank:
     def validate_level(self, level: float) -> None:
         if not 0 <= level <= self._height:
             raise ValueError("Invalid water level")
+
+
+    def filling_time_minutes(self, level: float, net_flow_lph: float) -> float | None:
+        remaining = self.remaining_volume(level)
+
+        if remaining == 0:
+            return 0.0
+
+        if net_flow_lph <= 0:
+            return None
+
+        return (remaining / net_flow_lph) * 60
+

@@ -233,12 +233,10 @@ def test_should_calculate_remaining_volume(
     ],
 )
 def test_should_calculate_fill_percentage(
+    tank: WaterTank,
     level: float,
     expected: float,
 ) -> None:
-    # Given
-    tank = WaterTank(125, 116, 67, 62.5, 59)
-
     # When
     result = tank.fill_percentage(level)
 
@@ -247,11 +245,84 @@ def test_should_calculate_fill_percentage(
 
 @pytest.mark.parametrize("level", [-1, 68])
 def test_should_reject_invalid_level_when_calculating_percentage(
+    tank: WaterTank,
     level: float,
 ) -> None:
-    # Given
-    tank = WaterTank(125, 116, 67, 62.5, 59)
-
     # When / Then
     with pytest.raises(ValueError):
         tank.fill_percentage(level)
+
+@pytest.mark.parametrize(
+    "flow_rate",
+    [0, -100, -460],
+)
+def test_should_return_none_when_filling_is_not_possible(
+    tank: WaterTank,
+    flow_rate: float,
+) -> None:
+    # When
+    result = tank.filling_time_minutes(26, flow_rate)
+
+    # Then
+    assert result is None
+    
+@pytest.mark.parametrize(
+    "level, flow_rate",
+    [
+        (59, 460),
+        (59, 0),
+        (59, -100),
+        (61, 460),
+        (61, 0),
+        (67, 0),
+    ],
+)
+def test_should_return_zero_when_target_is_reached(
+    tank: WaterTank,
+    level: float,
+    flow_rate: float,
+) -> None:
+    # When
+    result = tank.filling_time_minutes(level, flow_rate)
+
+    # Then
+    assert result == 0.0
+
+@pytest.mark.parametrize(
+    "level, flow_rate, expected",
+    [
+        (26, 478.5, 60.0),
+        (26, 957, 30.0),
+        (26, 239.25, 120.0),
+        (47, 174, 60.0),
+        (55, 58, 60.0),
+        (59, 460, 0.0),
+    ],
+)
+def test_should_calculate_filling_time(
+    tank: WaterTank,
+    level: float,
+    flow_rate: float,
+    expected: float,
+) -> None:
+    # When
+    result = tank.filling_time_minutes(level, flow_rate)
+
+    # Then
+    assert result == pytest.approx(expected)
+
+@pytest.mark.parametrize(
+    "level, flow_rate",
+    [
+        (-1, 460),
+        (68, 460),
+        (-1, 0),
+        (68, 0),
+    ],
+)
+def test_should_reject_invalid_level_when_estimating_time(
+    tank: WaterTank, level: float, flow_rate: float
+) -> None:
+    # When / Then
+    with pytest.raises(ValueError):
+        tank.filling_time_minutes(level, flow_rate)
