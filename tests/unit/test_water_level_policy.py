@@ -4,6 +4,18 @@ from src.domain.water_tank import WaterTank
 from src.domain.water_level_policy import WaterLevelPolicy
 from src.domain.water_level_status import WaterLevelStatus
 
+
+@pytest.fixture
+def policy(tank: WaterTank) -> WaterLevelPolicy:
+    # Given
+    return WaterLevelPolicy(
+        tank=tank,
+        low_level=20,
+        almost_full_level=55,
+        critical_level=61,
+    )
+
+
 @pytest.mark.parametrize(
     "level, expected",
     [
@@ -23,17 +35,9 @@ from src.domain.water_level_status import WaterLevelStatus
         (67, WaterLevelStatus.OVERFLOW),
     ],
 )
-def test_should_classify_water_level(level: float, expected: str) -> None:
-    # Given
-    tank = WaterTank(125, 116, 67, 62.5, 59)
-
-    policy = WaterLevelPolicy(
-        tank=tank,
-        low_level=20,
-        almost_full_level=55,
-        critical_level=61,
-    )
-
+def test_should_classify_water_level(
+    policy: WaterLevelPolicy, level: float, expected: str
+) -> None:
     # When
     result = policy.classify(level)
 
@@ -55,10 +59,9 @@ def test_should_classify_water_level(level: float, expected: str) -> None:
         (20, 55, 63),
     ],
 )
-def test_should_reject_invalid_policy_configuration(low: float, almost_full: float, critical: float) -> None:
-    # Given
-    tank = WaterTank(125, 116, 67, 62.5, 59)
-
+def test_should_reject_invalid_policy_configuration(
+    tank: WaterTank, low: float, almost_full: float, critical: float
+) -> None:
     # When / Then
     with pytest.raises(ValueError):
         WaterLevelPolicy(
@@ -70,16 +73,8 @@ def test_should_reject_invalid_policy_configuration(low: float, almost_full: flo
 
 @pytest.mark.parametrize("level", [-1, 68])
 def test_should_reject_invalid_water_level(
+    policy: WaterLevelPolicy,
     level: float,
 ) -> None:
-    tank = WaterTank(125, 116, 67, 62.5, 59)
-
-    policy = WaterLevelPolicy(
-        tank=tank,
-        low_level=20,
-        almost_full_level=55,
-        critical_level=61,
-    )
-
     with pytest.raises(ValueError):
         policy.classify(level)

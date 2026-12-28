@@ -1,17 +1,6 @@
 import pytest
 from src.domain.water_tank import WaterTank
 
-@pytest.fixture
-def tank() -> WaterTank:
-    # Given
-    return WaterTank(
-        length=125,
-        width=116,
-        height=67,
-        overflow_height=62.5,
-        operational_height=59,
-    )
-
 def test_should_calculate_liters_per_centimeter(tank: WaterTank) -> None:
     # When
     result = tank.liters_per_centimeter()
@@ -341,10 +330,9 @@ def test_should_reject_invalid_level_when_estimating_time(
         (67, 460, 0.0),
     ],
 )
-def test_should_calculate_time_until_overflow(level: float, net_flow_lph: float, expected: float) -> None:
-    # Given
-    tank = WaterTank(125, 116, 67, 62.5, 59)
-
+def test_should_calculate_time_until_overflow(
+    tank: WaterTank, level: float, net_flow_lph: float, expected: float
+) -> None:
     # When
     result = tank.time_until_overflow_minutes(
         level,
@@ -357,11 +345,9 @@ def test_should_calculate_time_until_overflow(level: float, net_flow_lph: float,
 
 @pytest.mark.parametrize("net_flow_lph", [0, -100, -460])
 def test_should_return_none_when_overflow_is_not_predicted(
+    tank: WaterTank,
     net_flow_lph: float,
 ) -> None:
-    # Given
-    tank = WaterTank(125, 116, 67, 62.5, 59)
-
     # When
     result = tank.time_until_overflow_minutes(
         59,
@@ -380,10 +366,9 @@ def test_should_return_none_when_overflow_is_not_predicted(
         (67, 0),
     ],
 )
-def test_should_return_zero_when_overflow_level_is_reached(level: float, net_flow_lph: float) -> None:
-    # Given
-    tank = WaterTank(125, 116, 67, 62.5, 59)
-
+def test_should_return_zero_when_overflow_level_is_reached(
+    tank: WaterTank, level: float, net_flow_lph: float
+) -> None:
     # When
     result = tank.time_until_overflow_minutes(
         level,
@@ -402,9 +387,9 @@ def test_should_return_zero_when_overflow_level_is_reached(level: float, net_flo
         (68, 0),
     ],
 )
-def test_should_reject_invalid_level_when_estimating_overflow(level: float, net_flow_lph: float) -> None:
-    tank = WaterTank(125, 116, 67, 62.5, 59)
-
+def test_should_reject_invalid_level_when_estimating_overflow(
+    tank: WaterTank, level: float, net_flow_lph: float
+) -> None:
     with pytest.raises(ValueError):
         tank.time_until_overflow_minutes(
             level,
