@@ -45,3 +45,8 @@ class WaterTank:
 
     def operational_capacity(self) -> float:
         return self.volume_at(self._operational_height)
+
+    def remaining_volume(self, level: float) -> float:
+        remaining = self.operational_capacity() - self.volume_at(level)
+
+        return max(0.0, remaining)
