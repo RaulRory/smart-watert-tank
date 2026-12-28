@@ -16,4 +16,3 @@ class WaterLevelReport:
         self.status = status
         self.filling_time_minutes = filling_time_minutes
         self.time_until_overflow_minutes = time_until_overflow_minutes
-
