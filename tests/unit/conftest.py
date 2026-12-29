@@ -16,6 +16,7 @@ def tank() -> WaterTank:
         operational_height=59,
     )
 
+
 @pytest.fixture
 def monitor(tank: WaterTank) -> MonitorWaterLevel:
     policy = WaterLevelPolicy(

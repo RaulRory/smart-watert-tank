@@ -1,5 +1,3 @@
 class NotificationPort:
     def send(self, message: str) -> None:
-        raise NotImplementedError(
-            "Notification adapter must implement send"
-        )
+        raise NotImplementedError("Notification adapter must implement send")

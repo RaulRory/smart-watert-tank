@@ -12,7 +12,6 @@ class MonitorWaterLevel:
         self._tank = tank
         self._policy = policy
 
-
     def execute(
         self,
         level: float,
@@ -25,13 +24,9 @@ class MonitorWaterLevel:
         overflow_time = None
 
         if net_flow_lph is not None:
-            filling_time = self._tank.filling_time_minutes(
-                level, net_flow_lph
-            )
+            filling_time = self._tank.filling_time_minutes(level, net_flow_lph)
 
-            overflow_time = self._tank.time_until_overflow_minutes(
-                level, net_flow_lph
-            )
+            overflow_time = self._tank.time_until_overflow_minutes(level, net_flow_lph)
 
         return WaterLevelReport(
             level_cm=level,

@@ -30,14 +30,11 @@ def test_should_monitor_water_level(tank: WaterTank) -> None:
     assert report.fill_percentage == pytest.approx(44.07, abs=0.01)
     assert report.status == WaterLevelStatus.NORMAL
 
-    assert report.filling_time_minutes == pytest.approx(
-        62.41, abs=0.01
-    )
+    assert report.filling_time_minutes == pytest.approx(62.41, abs=0.01)
 
-    assert report.time_until_overflow_minutes == pytest.approx(
-        69.03, abs=0.01
-    )
-    
+    assert report.time_until_overflow_minutes == pytest.approx(69.03, abs=0.01)
+
+
 @pytest.mark.parametrize(
     "level, expected_volume, expected_status",
     [
@@ -62,6 +59,7 @@ def test_should_report_water_level(
     assert report.volume_l == pytest.approx(expected_volume)
     assert report.status == expected_status
 
+
 def test_should_monitor_without_known_flow_rate(monitor: MonitorWaterLevel) -> None:
     # When
     report = monitor.execute(level=26)
@@ -72,15 +70,21 @@ def test_should_monitor_without_known_flow_rate(monitor: MonitorWaterLevel) -> N
     assert report.filling_time_minutes is None
     assert report.time_until_overflow_minutes is None
 
+
 @pytest.mark.parametrize("level", [-1, 68])
-def test_should_reject_invalid_water_level(monitor: MonitorWaterLevel, level: float) -> None:
+def test_should_reject_invalid_water_level(
+    monitor: MonitorWaterLevel, level: float
+) -> None:
     with pytest.raises(ValueError):
         monitor.execute(level, 460)
+
 
 @pytest.mark.parametrize(
     "flow_rate",
     [float("nan"), float("inf"), float("-inf")],
 )
-def test_should_reject_invalid_flow_rate(monitor: MonitorWaterLevel, flow_rate: float) -> None:
+def test_should_reject_invalid_flow_rate(
+    monitor: MonitorWaterLevel, flow_rate: float
+) -> None:
     with pytest.raises(ValueError):
         monitor.execute(26, flow_rate)
