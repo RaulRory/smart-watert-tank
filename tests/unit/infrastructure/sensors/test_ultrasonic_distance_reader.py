@@ -54,8 +54,43 @@ def test_should_read_a_new_pulse_on_every_call() -> None:
     assert third == pytest.approx(100, abs=0.02)
 
 
-@pytest.mark.parametrize("pulse_us", [-2, -1, 0])
+@pytest.mark.parametrize(
+    "pulse_us, expected_message",
+    [
+        (-2, "Timeout waiting for ECHO to start"),
+        (-1, "Timeout waiting for ECHO to end"),
+        (0, "Invalid ultrasonic pulse"),
+    ],
+)
 def test_should_reject_non_positive_pulses(
+    pulse_us: int,
+    expected_message: str,
+) -> None:
+    # Given
+    reader = UltrasonicDistanceReader(
+        read_pulse_us=lambda: pulse_us,
+    )
+
+    # When / Then
+    with pytest.raises(
+        WaterLevelReadError,
+        match=expected_message,
+    ):
+        reader.read_distance_cm()
+
+
+@pytest.mark.parametrize(
+    "pulse_us",
+    [
+        1,
+        4,
+        12,
+        1166,
+        46648,
+        60000,
+    ],
+)
+def test_should_reject_distances_outside_sensor_range(
     pulse_us: int,
 ) -> None:
     # Given
@@ -64,5 +99,31 @@ def test_should_reject_non_positive_pulses(
     )
 
     # When / Then
-    with pytest.raises(WaterLevelReadError):
+    with pytest.raises(
+        WaterLevelReadError,
+        match="Distance outside sensor range",
+    ):
         reader.read_distance_cm()
+
+
+@pytest.mark.parametrize(
+    "pulse_us, expected_distance_cm",
+    [
+        (1167, 20.01405),
+        (46647, 799.99605),
+    ],
+)
+def test_should_accept_distances_within_sensor_boundaries(
+    pulse_us: int,
+    expected_distance_cm: float,
+) -> None:
+    # Given
+    reader = UltrasonicDistanceReader(
+        read_pulse_us=lambda: pulse_us,
+    )
+
+    # When
+    distance = reader.read_distance_cm()
+
+    # Then
+    assert distance == pytest.approx(expected_distance_cm)
