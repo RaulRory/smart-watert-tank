@@ -1,5 +1,6 @@
-from machine import Pin
 from time import sleep_ms
+
+from machine import Pin
 
 trigger = Pin(25, Pin.OUT, value=0)
 echo = Pin(26, Pin.IN)

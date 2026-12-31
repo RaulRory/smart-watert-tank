@@ -1,15 +1,13 @@
 from collections.abc import Iterable
 from time import sleep
 
-from src.application.run_monitoring_cycle import RunMonitoringCycle
-
-from src.application.ports.water_level_reader_port import (
-    WaterLevelReadError,
-)
-
 from src.application.ports.notification_port import (
     NotificationDeliveryError,
 )
+from src.application.ports.water_level_reader_port import (
+    WaterLevelReadError,
+)
+from src.application.run_monitoring_cycle import RunMonitoringCycle
 
 
 def run_monitoring(
@@ -19,7 +17,6 @@ def run_monitoring(
 ) -> None:
 
     for index, (pump_running, net_flow_lph) in enumerate(conditions):
-
         if index > 0:
             sleep(interval_seconds)
 

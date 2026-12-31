@@ -1,26 +1,22 @@
 from unittest.mock import patch
 
-from src.domain.water_tank import WaterTank
-from src.domain.water_level_policy import WaterLevelPolicy
-
 from src.application.monitor_water_level import MonitorWaterLevel
-from src.application.notify_water_level import NotifyWaterLevel
 from src.application.notification_policy import NotificationPolicy
-from src.application.run_monitoring_cycle import RunMonitoringCycle
-
-from src.infrastructure.readers.simulated_water_level_reader import (
-    SimulatedWaterLevelReader,
-)
-
-from src.infrastructure.monitoring.monitoring_runner import (
-    run_monitoring,
-)
-
-from tests.fakes.fake_notifier import FakeNotifier
-
+from src.application.notify_water_level import NotifyWaterLevel
 from src.application.ports.notification_port import (
     NotificationDeliveryError,
 )
+from src.application.run_monitoring_cycle import RunMonitoringCycle
+from src.domain.water_level_policy import WaterLevelPolicy
+from src.domain.water_tank import WaterTank
+from src.infrastructure.monitoring.monitoring_runner import (
+    run_monitoring,
+)
+from src.infrastructure.readers.simulated_water_level_reader import (
+    SimulatedWaterLevelReader,
+)
+from tests.fakes.fake_notifier import FakeNotifier
+
 
 def build_cycle(
     tank: WaterTank,
@@ -48,6 +44,7 @@ def build_cycle(
 
     return cycle, notifier
 
+
 def test_should_execute_multiple_monitoring_cycles(
     tank: WaterTank,
 ) -> None:
@@ -65,10 +62,7 @@ def test_should_execute_multiple_monitoring_cycles(
     ]
 
     # When
-    with patch(
-        "src.infrastructure.monitoring.monitoring_runner.sleep"
-    ) as sleep_mock:
-
+    with patch("src.infrastructure.monitoring.monitoring_runner.sleep") as sleep_mock:
         run_monitoring(
             cycle=cycle,
             conditions=conditions,
@@ -83,6 +77,7 @@ def test_should_execute_multiple_monitoring_cycles(
     assert "CRITICAL" in messages[1]
 
     assert sleep_mock.call_count == 2
+
 
 def test_should_continue_after_notification_failure(
     tank: WaterTank,
@@ -106,9 +101,7 @@ def test_should_continue_after_notification_failure(
                 None,
             ],
         ) as send_mock,
-        patch(
-            "src.infrastructure.monitoring.monitoring_runner.sleep"
-        ),
+        patch("src.infrastructure.monitoring.monitoring_runner.sleep"),
     ):
         run_monitoring(
             cycle=cycle,

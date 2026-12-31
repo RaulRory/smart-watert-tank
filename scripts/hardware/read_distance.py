@@ -1,5 +1,6 @@
-from machine import Pin, time_pulse_us
 from time import sleep, sleep_us
+
+from machine import Pin, time_pulse_us
 
 TRIG_PIN = 25
 ECHO_PIN = 26
@@ -39,15 +40,9 @@ while True:
         distance = duration * 0.0343 / 2
 
         status = (
-            "NA FAIXA"
-            if MIN_DISTANCE_CM <= distance <= MAX_DISTANCE_CM
-            else "INVALIDA"
+            "NA FAIXA" if MIN_DISTANCE_CM <= distance <= MAX_DISTANCE_CM else "INVALIDA"
         )
 
-        print(
-            f"Pulso: {duration} us | "
-            f"Distancia: {distance:.2f} cm | "
-            f"Status: {status}"
-        )
+        print(f"Pulso: {duration} us | Distancia: {distance:.2f} cm | Status: {status}")
 
     sleep(1)
