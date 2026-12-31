@@ -26,8 +26,21 @@ class NotifyWaterLevel:
         if message is None:
             return
 
+        status = str(report.status)
+
+        icons = {
+            "LOW": "🔵",
+            "NORMAL": "🟢",
+            "ALMOST_FULL": "🟡",
+            "FULL": "🟠",
+            "CRITICAL": "🔴",
+            "OVERFLOW": "🚨",
+        }
+
+        icon = icons.get(status, "")
+
         notification = (
-            f"{report.status}\n"
+            f"{icon} {status}\n"
             f"{message}\n"
             f"Nível: {report.level_cm:.2f} cm\n"
             f"Volume: {report.volume_l:.2f} L"

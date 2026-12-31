@@ -1,5 +1,6 @@
 import json
 
+from html import escape
 from http.client import HTTPException
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -30,7 +31,8 @@ class TelegramNotifier(NotificationPort):
 
         payload = json.dumps({
             "chat_id": self._chat_id,
-            "text": message,
+            "text": self._format_message(message),
+            "parse_mode": "HTML",
         }).encode("utf-8")
 
         request = Request(
@@ -68,3 +70,13 @@ class TelegramNotifier(NotificationPort):
             raise NotificationDeliveryError(
                 "Telegram rejected the message"
             )
+
+    def _format_message(self, message: str) -> str:
+        lines = message.split("\n")
+
+        return "\n".join(
+            f"<b>{escape(line, quote=False)}</b>"
+            if index < 2
+            else escape(line, quote=False)
+            for index, line in enumerate(lines)
+        )
