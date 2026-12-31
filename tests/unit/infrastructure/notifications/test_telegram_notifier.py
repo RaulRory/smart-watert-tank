@@ -1,18 +1,15 @@
-import pytest
 import json
-
 from unittest.mock import patch
-
+from urllib.error import HTTPError, URLError
 from urllib.request import Request
 
-from urllib.error import URLError, HTTPError
-
-from src.infrastructure.notifications.telegram_notifier import (
-    TelegramNotifier,
-)
+import pytest
 
 from src.application.ports.notification_port import (
     NotificationDeliveryError,
+)
+from src.infrastructure.notifications.telegram_notifier import (
+    TelegramNotifier,
 )
 
 
@@ -27,7 +24,6 @@ def test_should_send_notification() -> None:
     with patch(
         "src.infrastructure.notifications.telegram_notifier.urlopen"
     ) as http_mock:
-
         response = http_mock.return_value.__enter__.return_value
         response.read.return_value = b'{"ok": true}'
 
@@ -46,17 +42,19 @@ def test_should_send_notification() -> None:
 
         assert json.loads(request.data) == {
             "chat_id": 1234,
-            "text": message,
+            "text": f"<b>{message}</b>",
+            "parse_mode": "HTML",
         }
 
         assert http_mock.call_args.kwargs["timeout"] == 5.0
+
 
 @pytest.mark.parametrize(
     "body",
     [
         b'{"ok": false}',
-        b'invalid json',
-        b'[]',
+        b"invalid json",
+        b"[]",
     ],
 )
 def test_should_raise_when_response_is_invalid(
@@ -70,12 +68,12 @@ def test_should_raise_when_response_is_invalid(
     with patch(
         "src.infrastructure.notifications.telegram_notifier.urlopen"
     ) as http_mock:
-
         response = http_mock.return_value.__enter__.return_value
         response.read.return_value = body
 
         with pytest.raises(NotificationDeliveryError):
             notifier.send("Test message")
+
 
 @pytest.mark.parametrize(
     "error",

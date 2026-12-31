@@ -24,23 +24,18 @@ def test_should_not_notify_when_water_level_is_normal() -> None:
         (WaterLevelStatus.LOW_LEVEL, True, False),
         (WaterLevelStatus.LOW_LEVEL, False, True),
         (WaterLevelStatus.LOW_LEVEL, None, True),
-
         (WaterLevelStatus.NORMAL, True, False),
         (WaterLevelStatus.NORMAL, False, False),
         (WaterLevelStatus.NORMAL, None, False),
-
         (WaterLevelStatus.ALMOST_FULL, True, True),
         (WaterLevelStatus.ALMOST_FULL, False, False),
         (WaterLevelStatus.ALMOST_FULL, None, True),
-
         (WaterLevelStatus.FULL, True, True),
         (WaterLevelStatus.FULL, False, False),
         (WaterLevelStatus.FULL, None, True),
-
         (WaterLevelStatus.CRITICAL, True, True),
         (WaterLevelStatus.CRITICAL, False, True),
         (WaterLevelStatus.CRITICAL, None, True),
-
         (WaterLevelStatus.OVERFLOW, True, True),
         (WaterLevelStatus.OVERFLOW, False, True),
         (WaterLevelStatus.OVERFLOW, None, True),
@@ -59,6 +54,7 @@ def test_should_evaluate_notification_policy(
 
     # Then
     assert (message is not None) == should_notify
+
 
 def test_should_reject_unknown_status() -> None:
     policy = NotificationPolicy()

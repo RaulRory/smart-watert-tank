@@ -1,4 +1,3 @@
-
 from src.domain.water_level_status import WaterLevelStatus
 
 
@@ -24,28 +23,19 @@ class NotificationPolicy:
             if pump_running is False:
                 return None
 
-            return (
-                "Caixa cheia. "
-                "Desligue a bomba se estiver ligada."
-            )
+            return "Caixa cheia. Desligue a bomba se estiver ligada."
 
         if status == WaterLevelStatus.ALMOST_FULL:
             if pump_running is False:
                 return None
 
-            return (
-                "Caixa quase cheia. "
-                "Prepare-se para interromper o abastecimento."
-            )
+            return "Caixa quase cheia. Prepare-se para interromper o abastecimento."
 
         if status == WaterLevelStatus.LOW_LEVEL:
             if pump_running is True:
                 return None
 
-            return (
-                "Nível baixo. "
-                "Verifique a necessidade de ligar a bomba."
-            )
+            return "Nível baixo. Verifique a necessidade de ligar a bomba."
 
         if status == WaterLevelStatus.NORMAL:
             return None

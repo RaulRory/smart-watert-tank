@@ -1,4 +1,3 @@
-
 from src.application.notification_policy import NotificationPolicy
 from src.application.ports.notification_port import NotificationPort
 from src.application.water_level_report import WaterLevelReport
@@ -13,20 +12,30 @@ class NotifyWaterLevel:
         self._policy = policy
         self._notifier = notifier
 
+        self._active_alert: tuple[str, str] | None = None
+        self._alert_delivered: bool = False
+
     def execute(
         self,
         report: WaterLevelReport,
         pump_running: bool | None = None,
     ) -> None:
-        message = self._policy.message_for(
-            status=report.status,
-            pump_running=pump_running,
-        )
-
-        if message is None:
-            return
 
         status = str(report.status)
+
+        message = self._policy.message_for(
+            report.status,
+            pump_running,
+        )
+
+        alert = (status, message) if message is not None else None
+
+        if alert != self._active_alert:
+            self._active_alert = alert
+            self._alert_delivered = False
+
+        if message is None or self._alert_delivered:
+            return
 
         icons = {
             "LOW": "🔵",
@@ -47,3 +56,5 @@ class NotifyWaterLevel:
         )
 
         self._notifier.send(notification)
+
+        self._alert_delivered = True
