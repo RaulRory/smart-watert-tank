@@ -1,186 +1,140 @@
-# Progresso e auditoria — Core Domain
+# Progresso e auditoria — Smart Water Tank
 
-**Data:** 28/12/2026  
-**Fonte:** snapshot `smart-watert-tank.zip` enviado pelo usuário.  
-**Versão declarada:** 0.1.0, em `pyproject.toml`.  
-**Referência Git encontrada nos metadados do ZIP:** HEAD aponta para main; ref main = `2e15f95712cffa9589374f23c0965a6476c8c9b3`. Não foi feita verificação de equivalência entre a árvore de trabalho e o commit, de assinatura ou de publicação remota.
+**Data:** 31/12/2026. **Fonte:** `smart-watert-tank(1).zip` enviado pelo titular. Versão declarada 0.1.0. HEAD/main recuperado do histórico contido no ZIP: `94ce164029bfca3482868aa22f19745c4b338bf4` — "feat: validate ultrasonic readings and handle timeouts". A árvore de trabalho contém dois arquivos de US21.5.3 ainda ausentes em HEAD. Não foi verificado repositório remoto, assinaturas ou histórico que não esteja alcançável a partir da main entregue.
 
-## 1. Resumo executivo
+## 1. Diagnóstico executivo
 
-A estrutura e os comportamentos observados estão alinhados com o desenho desenvolvido nas 12 User Stories da primeira fase.
+O domínio está preservado; não se identificou necessidade de refazê-lo. A árvore atual possui casos de uso, duas portas, fakes, adapters de Telegram e de nível simulado, runner, scripts diagnósticos e reader de pulso. O problema impeditivo é uma etapa de conversão pulada: `UltrasonicWaterLevelReader` importa `src.infrastructure.sensors.level_from_distance`, que não existe.
 
-- Três classes de domínio, nenhuma dependência externa de produção; apenas `math` e imports internos.
-- Duas suítes de testes unitários, com fixture compartilhada da caixa e fixture da política.
-- 142 casos de Pytest passando (116 de WaterTank, 26 de WaterLevelPolicy).
-- Mypy em modo strict sem problemas em 8 arquivos de origem.
-- Ruff detectou 8 problemas de lint e 4 arquivos que precisam de formatação.
-- A validação de alturas operacionais inválidas está implementada e sondagens adicionais a confirmaram, mas falta um teste unitário dedicado na suíte.
-- Não há hardware, notificações, dashboard, persistência, CI/CD ou arquivo LICENSE na árvore de código/documentação recebida.
-- O código-fonte e os testes originais não foram modificados nesta entrega. A documentação foi preparada em separado.
+Não se encontrou a definição da função nem seus testes no ZIP, nem a definição em commits alcançáveis da main investigada com `git log -S 'def level_from_distance' -- src tests`. Portanto, não há evidência de que tenha sido implementada e posteriormente deletada; parece uma etapa discutida mas não incorporada. Não é necessário alterar PYTHONPATH, apagar cache ou inventar outro reader. O arquivo `ultrasonic_water_level_reader.py` e seu teste já existem na árvore de trabalho; o módulo ausente é outro.
 
-**Conclusão:** o escopo funcional inicial do domínio está implementado. Recomendamos concluir o pequeno saneamento de testes e lint antes de registrar formalmente o encerramento da Fase 01 e avançar para a US13. Não é uma versão pronta para uso em instalação real.
+### Recuperação proposta (US21.1 → US21.5.3)
 
-## 2. Rastreabilidade por User Story
+1. Adicionar `src/infrastructure/sensors/level_from_distance.py`, função pura.
+2. Adicionar `tests/unit/infrastructure/sensors/test_level_from_distance.py`: 24 cenários (8 conversões, 9 configurações inválidas, 7 distâncias inválidas).
+3. Preservar `UltrasonicWaterLevelReader` e seus 6 casos existentes; formatar somente esses dois arquivos.
+4. Rodar Pytest e Ruff. A proposta já foi verificada em cópia independente, não aplicada no repositório privado.
 
-| US | Descrição | Evidência observada | Situação |
-|---|---|---|---|
-| 01 | Litros por cm | `WaterTank.liters_per_centimeter`; testes com duas geometrias | Implementada e testada |
-| 02 | Dimensões válidas | Construtor com positividade e finitude; casos negativos, zero e não finitos | Implementada e testada |
-| 03 | Capacidade física | `physical_capacity`; parametrização com cinco caixas | Implementada e testada |
-| 04 | Volume atual | `volume_at`; medições de zero à altura total e níveis inválidos | Implementada e testada |
-| 05 | Altura do ladrão | Construtor e `overflow_capacity`; quatro alturas inválidas | Implementada e testada |
-| 06 | Capacidade operacional | Construtor e `operational_capacity`; cinco cenários válidos | Implementada; falta teste dedicado de alturas inválidas |
-| 07 | Volume restante | `remaining_volume`; limites e valores acima do alvo; exceções | Implementada e testada |
-| 08 | Percentual | `fill_percentage`; 0 a mais de 100%; níveis inválidos | Implementada e testada |
-| 09 | Segurança | `WaterLevelPolicy.classify`; 14 classificações, 10 configurações inválidas, 2 leituras inválidas | Implementada e testada |
-| 10 | Tempo de enchimento | `filling_time_minutes`; casos com vazões positivas, zero, negativas e níveis inválidos | Implementada e testada |
-| 11 | Tempo até o ladrão | `time_until_overflow_minutes`; mesmas classes de cenário e helpers privados compartilhados | Implementada e testada |
-| 12 | Níveis e vazões | `math.isfinite` no construtor/estimador; comparação encadeada para níveis; testes de dimensões e vazões não finitas | Implementada; complementar testes de níveis e limites não finitos |
+Contrato proposto para montagem superior: `sensor_height_cm >= tank_height_cm > 0`, valores finitos; distância finita e positiva; resultado `sensor_height_cm - distance_cm` em [0, tank_height_cm]. Configuração inválida: ValueError. Leitura inválida: WaterLevelReadError. Não normalizar leitura acima da borda ou abaixo do fundo para um valor aparentemente válido. A definição da montagem superior e a rejeição de distância zero são escolhas explícitas deste adapter para revisão, não regras universais de caixa. A zona cega nominal permanece no reader de distância e na validação física.
 
-A situação acima se baseia em arquivos e execução, não apenas no checklist da conversa. Não foram executados testes de integração, MicroPython, sensores ou mensagens reais.
+## 2. Estado por etapa
 
-## 3. Execução de qualidade
+IDs abaixo seguem a sequência funcional discutida; US19 agrega ciclo e reader simulado, US20 runner. Os números detalhados de US21 são um mapa de continuidade, não uma declaração de tags Git existentes.
 
-A cópia de trabalho foi extraída separadamente da original. Foi utilizado CPython 3.12.16 e as versões das ferramentas encontradas no ambiente virtual incluído no ZIP; os caches não foram utilizados. Testes e análise foram executados localmente, sem acesso ao hardware e sem enviar mensagens externas.
-
-| Comando | Ferramenta | Resultado |
+| US | Evidência no snapshot | Estado |
 |---|---|---|
-| `python -m pytest -q` | Pytest 9.2.0 | **142 passed** |
-| `python -m pytest -q tests/unit/test_water_tank.py` | Pytest | 116 passed |
-| `python -m pytest -q tests/unit/test_water_level_policy.py` | Pytest | 26 passed |
-| `python -m mypy` | Mypy 2.5.0 | Success: no issues found in 8 source files |
-| `ruff check .` | Ruff 0.17.8 | 8 erros de lint |
-| `ruff format --check .` | Ruff | 4 arquivos seriam reformatados; 5 já formatados |
+| 01–03 | litros/cm, dimensões, capacidade física | Implementadas/testadas |
+| 04–06 | volume em nível, ladrão, capacidade operacional | Implementadas; teste dedicado de config operacional inválida ainda falta |
+| 07–09 | restante, percentual, classificação | Implementadas/testadas |
+| 10–12 | tempos, vazão líquida e validação finita | Implementadas; complementar níveis/limites não finitos |
+| 13 | MonitorWaterLevel, WaterLevelReport (2212fa2) | Implementada/testada |
+| 14 | NotificationPort (3ceb3fa) | Implementada |
+| 15 | FakeNotifier, reorganização de testes (8e4fad1, b733a35) | Implementada/testada |
+| 16 | NotificationPolicy (bde85dc) | Implementada/testada |
+| 17 | TelegramNotifier (59df10b), estilo (cd8d7c4) | Implementada/testada em CPython; smoke real reportado |
+| 18 | Deduplicação e nova tentativa (df94e60) | Implementada/testada; não persistente |
+| 19 | RunMonitoringCycle (7ec3749), porta de leitura, simulação (bab787c) | Implementada/testada |
+| 20 | Runner (1d6ee85) | Implementada/testada; síncrona |
+| 21.1 | Função level_from_distance | Ausente no ZIP; recuperação proposta testada |
+| 21.2 | Setup/hello (d6ef027, 014ab1e) | ESP32/REPL validado pelo titular |
+| 21.3–21.4 | Scripts de bancada (9ed5289 + ajustes locais) | Comunicação validada; calibração não |
+| 21.5.1 | UltrasonicDistanceReader (205f27f) | Implementada/testada |
+| 21.5.2 | Validação de pulso e faixa (94ce164) | Implementada/testada |
+| 21.5.3 | UltrasonicWaterLevelReader e 6 testes | Presentes fora do HEAD; bloqueados pela falta da US21.1. Passam com correção proposta |
+| 21.5.4 | Callable real de aquisição via machine | Pendente |
+| 21.6 | Fluxo completo com adapter ultrassônico | Pendente |
+| 21.7 | Instalação e calibração | Adiada a pedido do titular, aguarda fotos e medidas |
+| Posterior | Firmware autônomo, Wi-Fi, escolha de transporte, dashboard, histórico | Não implementadas |
 
-Não foi medida cobertura de linhas/branches, pois pytest-cov não faz parte das dependências atualmente configuradas. Não afirmar 100% de cobertura.
+O registro anterior de 28/12 (contido no histórico/documentação do projeto) indicava 142 testes do domínio verdes, Mypy limpo antes da aplicação, oito erros Ruff e quatro arquivos a formatar. A auditoria desta data substitui esses números, não apaga o histórico das decisões.
 
-### Diagnóstico do Ruff
+## 3. Evidência executada
 
-| Arquivo | Ocorrências de lint | Formatação |
+CPython 3.12.16; Pytest 9.2.0, Ruff 0.17.8, Mypy 2.5.0 provenientes das dependências contidas no ZIP, em cópia separada. Caches e plugins externos do Pytest não foram usados. Nenhuma requisição real ao Telegram, nenhum hardware e nenhum deploy foram executados.
+
+| Verificação | Snapshot original | Após correção proposta |
 |---|---|---|
-| src/domain/water_tank.py | I001 (imports) | Ajustar |
-| src/domain/water_level_policy.py | I001; E501 (linha longa) | Ajustar |
-| tests/unit/test_water_tank.py | I001; 3 × E501 | Ajustar |
-| tests/unit/test_water_level_policy.py | I001 | Ajustar |
+| Pytest completo | ERROR na coleta (módulo ausente) | **250 passed** |
+| Pytest excluindo apenas o teste bloqueado | 220 passed | Não necessário |
+| Testes preexistentes + adapter bloqueado | 220 + 6 casos não executados inicialmente | 226 casos preexistentes passam |
+| Novos testes de conversão | Não existem | 24 passam |
+| Ruff check . | 1 I001 (import do módulo ausente) | All checks passed |
+| Ruff format --check . | 2 arquivos precisam formatar | 56 arquivos formatados |
+| Mypy strict | 6 erros em 3 arquivos | 4 erros em 2 arquivos, 48 analisados |
 
-I001 refere-se à organização dos imports; E501 refere-se a linhas acima do limite de 88 caracteres configurado. Não indica uma falha matemática.
+Distribuição de testes após recuperação: domínio 142; application 46; fakes 4; infraestrutura 58. Não foi medida cobertura de linha/branch. Não confundir contagem de testes com cobertura ou precisão do sensor.
 
-Correção proposta, em um commit próprio:
+### Mypy: lacunas reais a resolver em commit separado
+
+| Arquivo | Erros encontrados | Caminho sugerido |
+|---|---|---|
+| ultrasonic_distance_reader.py | `read_pulse_us` sem anotação; retorno inferido como Any | Definir contrato callable de pulso (int) e testar compatibilidade MicroPython; não importar typing no firmware sem verificar ou desativar strict genericamente |
+| tests/unit/infrastructure/notifications/test_telegram_notifier.py | `json.loads(request.data)` tipo não restrito; `HTTPError(..., hdrs=None)` incompatível com stub | Estreitar o tipo de body antes de decodificar e construir cabeçalhos compatíveis; manter cenário testado |
+
+Esses quatro apontamentos já estavam no snapshot: a recuperação resolve apenas os dois relativos ao módulo ausente. Se o titular deseja strict como gate, sanear antes de considerar a entrega concluída.
+
+## 4. Outras lacunas identificadas (não corrigidas neste pacote)
+
+| Prioridade | Área | Observação / próximo passo |
+|---|---|---|
+| P0 | Conversão ausente | Aplicar recuperação US21.1, rodar testes; confirmar diff |
+| P1 | Tipagem | Quatro erros descritos acima; preservar strict e avaliar portabilidade |
+| P1 | Integração | Acrescentar teste de composição pulso → adapter → ciclo → FakeNotifier; ainda não existe |
+| P1 | Aquisição | Extrair pulso de GPIO e checagem de ECHO dos scripts para adapter/callable real; sem hardware nos unitários |
+| P1 | Disponibilidade | Runner captura falha conhecida mas só imprime; adicionar teste de recuperação após WaterLevelReadError e, depois, sinal de leitura indisponível/última leitura válida |
+| P1 antes de confiar no hardware | Montagem + calibração + erro | Faixa inteira, zona cega, ecos e margens; não instalar definitivamente antes de validar |
+| P1 implantação | Runtime alvo | Telegram usa urllib/http/html; reader e runner simulados importam collections.abc; verificar anotações, libs e TLS no MicroPython; definir composição/boot sem PC |
+| P2 | Notificação | Ícone LOW não aparece para constante LOW_LEVEL; estilo ainda parcialmente na aplicação; adicionar teste e separar formatação quando necessário |
+| P2 | Deduplicação | Sem histerese, lembrete, estado após reboot; latência de envio bloqueia fluxo; teste de oscilação e indisponibilidade antes de produção |
+| P2 | Consistência do smoke | Percentual físico em console difere do percentual operacional; mudança de status no smoke pode impedir retry no mesmo estado; migrar script para ciclo/runner ou identificar como diagnóstico |
+| P2 | Domínio | Testar operacional inválido e níveis/configs não finitos explicitamente; já validados por código em casos usuais, não refazer regras |
+| P2 | Projeto | README atualizado nesta proposta; dependências não fixadas; não há CI nem LICENSE; exclusão de .git/.venv/caches/segredos ao compartilhar snapshots |
+| Sob demanda | Infraestrutura adicional | Banco, fila, dashboard, métricas, estimativa automática de vazão, Hypothesis; nenhuma dessas funcionalidades é necessária para recuperar US21.1 |
+
+A leitura inválida não deve produzir falso 0, falsa caixa normal ou notificação enganosa. O estado da bomba ainda não é medido. A operação continua manual.
+
+## 5. Ordem de trabalho proposta (pequenas entregas)
+
+1. **Recovery US21.1:** preservar configuração e adapter; testar a função pura. Revisar os resultados locais, aplicar a correção e fazer commit próprio com Pytest/Ruff verdes; Mypy ainda tem pendências conhecidas.
+2. **Saneamento:** resolver tipagem e teste de icon LOW_LEVEL, em commits distintos (o estilo completo fica adiado). Não adicionar novo framework.
+3. **US21.5.4:** teste de integração em memória com fluxo de nível, pulsos válidos/timeout, recuperação e alertas. Encapsular aquisição real `machine` separadamente e ensaiar sem bomba. Nenhum novo adaptador precisa de banco.
+4. **US21.6:** validar compatibilidade MicroPython em import e ciclo mínimo; escolher execução autônoma local ou backend. Construir composição com reader real e saída console/fake antes de Telegram. Testar conectividade, segredos e falhas sem assumir entrega.
+5. **US21.7:** depois das novas fotos, confirmar viabilidade e instalação/calibração (ver [hardware](hardware-validation.md)). Repetir ensaio com água nos limites seguros e testar comportamento de falhas.
+6. **Versão utilizável:** boot sem computador, watchdog/reconexão/indisponibilidade observável, configuração confiável, margem validada e proteção física independente. Dashboard e persistência somente por demanda.
+
+### Critério de encerramento do incremento imediato
+
+- [ ] Função pura recuperada e proposta revisada pelo titular.
+- [ ] Novos testes e seis testes do adapter incorporados no repositório local.
+- [ ] Pytest/Ruff verdes no computador do titular.
+- [ ] Mypy: quatro apontamentos tratados em incremento próprio, salvo decisão explícita sobre o gate.
+- [ ] Documentação atualizada e commitada.
+- [ ] Não marcar US21 inteira como concluída (hardware físico, integração e calibração aguardam).
+
+## 6. Integração desta entrega
+
+O ZIP de documentação contém README.md e docs/, sem código ou metadados Git. Compare com suas mudanças locais antes de copiar. O patch de recuperação separado é opcional e criado contra o snapshot enviado; contém apenas dois arquivos novos e formatação dos dois arquivos já em desenvolvimento. Se os arquivos locais já mudaram, use o diff como referência; não force a aplicação.
+
+Exemplo na raiz do repositório, depois de salvar os arquivos localmente:
 
 ```bash
-ruff check . --fix
-ruff format .
+git status
+git apply --check /caminho/recuperacao-us21.1.patch
+git apply /caminho/recuperacao-us21.1.patch
+python -m pytest -q
 ruff check .
 ruff format --check .
-python -m pytest -q
 python -m mypy
 git diff
 ```
 
-Se persistir E501, quebrar as linhas manualmente e repetir as verificações. Após revisar:
+Sugestão de commits independentes, incluindo os arquivos já em trabalho que forem validados:
 
 ```bash
-git add src tests
-git commit -m "style: format core domain and tests"
-```
-
-Esse commit ainda não foi executado no repositório.
-
-## 4. Testes e refinamentos antes de US13
-
-### Prioridade alta — lacunas de contrato
-
-A validação da US06 existe no código, porém não há teste explícito de limites operacionais inválidos no snapshot. Sondagens adicionais sem alterar a suíte confirmaram rejeição de -1, 0, 62,5, 63, NaN e infinitos como altura operacional; é recomendado registrar esses casos como regressão.
-
-```python
-@pytest.mark.parametrize(
-    "operational_height",
-    [-1, 0, 62.5, 63, float("nan"), float("inf"), float("-inf")],
-)
-def test_should_reject_invalid_operational_height(
-    operational_height: float,
-) -> None:
-    with pytest.raises(ValueError, match="Invalid operational height"):
-        WaterTank(125, 116, 67, 62.5, operational_height)
-```
-
-A US12 também permite complementar os testes já existentes de níveis inválidos com NaN e ±inf. Sondagens adicionais confirmaram sua rejeição em `validate_level`, `volume_at` e `classify` na configuração de referência.
-
-```python
-@pytest.mark.parametrize(
-    "level",
-    [float("nan"), float("inf"), float("-inf")],
-)
-def test_should_reject_non_finite_level(
-    tank: WaterTank,
-    level: float,
-) -> None:
-    with pytest.raises(ValueError, match="Invalid water level"):
-        tank.volume_at(level)
-```
-
-Na suíte da política, adicionar os mesmos valores ao teste de leitura inválida. Considerar também NaN/inf na altura do ladrão e nos três limites da política. As comparações encadeadas atuais já são esperadas a rejeitá-los, mas os testes documentam o contrato.
-
-As propostas de teste acima não foram adicionadas ao código enviado. Depois de adicioná-las, executar novamente o Pytest e o Mypy.
-
-### Prioridade média — empacotamento, rastreabilidade e configuração
-
-| Pendência | Ação sugerida | Quando |
-|---|---|---|
-| README atual é somente um título | Incorporar README entregue e links para docs | Agora |
-| LICENSE não encontrado; cabeçalhos proprietários também não aparecem no código enviado | Formalizar reserva de direitos conforme orientação e titularidade; preservar licenças de terceiros | Antes de distribuição |
-| Dependências de desenvolvimento sem versões fixadas | Registrar as versões verificadas, definir lock/pins adequados à estratégia do projeto | Antes de CI |
-| .venv incluído no ZIP apesar de ignorado no Git | Excluir ambientes e caches de futuras cópias; não copiar .git nem credenciais para distribuição | Agora |
-| Git e assinatura remota | Verificar localmente os commits e criar tag assinada v0.1.0 se ainda não existir | Após todos os checks |
-| Documentação técnica | Commitar os arquivos desta entrega com um commit docs | Agora |
-
-### Prioridade futura — integração e robustez
-
-- Verificar a versão de MicroPython e o suporte a anotações, módulos e representação de float.
-- Tratar tipos brutos inválidos na fronteira (strings, booleanos, None e códigos de falha). Atualmente a tipagem estática não garante que o runtime rejeite uniformemente esses valores; bool, por exemplo, é um subtipo de int em Python.
-- Dimensões e vazões finitas extremas ainda podem causar resultados não finitos, zero por underflow ou estouro de cálculos; avaliar limites físicos plausíveis e testar conforme necessário.
-- Não foi adotada uma margem mínima obrigatória de centímetros entre limites. Validar precisão, ambiente e tempo real de resposta antes de usar a classificação para segurança.
-- Introduzir Hypothesis quando houver demanda acordada para explorar propriedades: aumento do nível aumenta volume; restante nunca negativo; percentual a 100% no alvo; dobrar vazão reduz tempo pela metade; tempo até ladrão não inferior ao tempo operacional quando ambos definidos.
-- Adicionar testes de integração de hardware, Wi-Fi e notificações; não confundir com a suíte atual.
-- Não realizar acionamento elétrico neste MVP. Notificações não são proteção física garantida.
-
-## 5. Roadmap a partir da Fase 02
-
-| US | Entrega proposta | Critérios de aceitação iniciais |
-|---|---|---|
-| US13 | Caso de uso MonitorWaterLevel | Com a configuração real e entradas simuladas, retorna volume, percentual, restante, estado e previsões coerentes; orquestra o domínio sem internet/hardware |
-| US14 | Contrato NotificationPort | Aplicação depende de contrato mínimo; domínio segue sem camada externa |
-| US15 | FakeNotifier | Testes observam mensagens sem requisições reais |
-| US16 | Política de emissão | Diferenciar estados, estado conhecido/desconhecido da bomba e falhas; mensagem urgente para CRITICAL/OVERFLOW |
-| US17 | TelegramNotifier | Receber notificação real com configuração segura, tratamento de falhas e timeout; condições do serviço a confirmar |
-| US18 | Deduplicação e repetição | Alertar em mudanças relevantes, evitar spam, permitir escalonamento e rearme; não confundir confirmação de mensagem com desligamento |
-| US19 | Monitoramento simulado ponta a ponta | Inserir manualmente leituras sucessivas de 26, 55, 59, 61, 62,5 cm e observar saídas esperadas, inclusive erros e perda de conexão simulada |
-
-As US13–US19 são backlog proposto. Detalhes de contratos, prioridades e critérios podem mudar conforme decisões de implementação. Não precisamos definir todas as portas ou DTO antes de criar o primeiro teste.
-
-Fases posteriores: ESP32 + sensor + calibração; dashboard web; persistência e estimativa dinâmica de vazão; suporte a diferentes geometrias. O acionamento automático da bomba fica fora do MVP.
-
-## 6. Critério de encerramento do domínio (Definition of Done)
-
-- [x] US01–US12 presentes no código recebido.
-- [x] Todos os testes existentes passam (142 casos na auditoria).
-- [x] Mypy strict sem erros na auditoria.
-- [ ] Testes explícitos de altura operacional inválida e novos casos não finitos incorporados.
-- [ ] Ruff check e format --check sem pendências.
-- [ ] Documentação revisada pelo titular e commitada.
-- [ ] Tag de versão inicial criada/verificada pelo titular após validação.
-- [ ] Compatibilidade com MicroPython verificada posteriormente, antes do firmware ser considerado pronto.
-
-## 7. Como integrar esta documentação ao repositório
-
-O pacote de documentação contém README.md e a pasta docs/. O README é uma proposta de substituição do arquivo que atualmente tem somente o título; preserve qualquer mudança local feita depois do envio. Extraia o pacote, compare os arquivos, copie para a raiz do repositório e revise o diff.
-
-```bash
-git status
+git add src/infrastructure/sensors/ tests/unit/infrastructure/sensors/
+git commit -m "feat: recover sensor distance to water level conversion"
 git add README.md docs/
-git diff --cached
-git commit -m "docs: document core domain and architecture decisions"
+git commit -m "docs: record application and sensor integration decisions"
 ```
 
-Se o commit assinado estiver configurado globalmente, não é necessário repetir a configuração. A assinatura e o push não foram feitos nesta auditoria.
-
+Se alterações não relacionadas estiverem no staging, revisar e separar antes. Nenhum commit, push ou publicação foi executado pelo assistente.

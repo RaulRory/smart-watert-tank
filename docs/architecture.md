@@ -1,205 +1,147 @@
 # Arquitetura — Smart Water Tank
 
-**Baseline:** 28/12/2026 · Core Domain (US01–US12)  
-**Objetivo:** explicar o desenho efetivamente encontrado no código e o caminho de evolução, sem confundir planejamento com funcionalidade pronta.
+**Revisão:** 31/12/2026. **Escopo:** US01–US21 em andamento. Fonte: ZIP enviado e histórico da conversa. O baseline US01–US12 permanece registrado nos [ADRs históricos](adr/core-domain-decisions.md). Este documento distingue a árvore existente da correção proposta e da evolução planejada.
 
-## 1. Estratégia adotada
+## 1. Estratégia
 
-**Domain First + entregas funcionais incrementais**. Construímos as regras atualmente conhecidas sem depender da compra do hardware, da internet ou da escolha de um provedor de mensagens. A segunda fase será uma entrega de ponta a ponta, passando pelas camadas necessárias para usar o domínio em um caso real.
+Domain First, depois entregas verticais incrementais. O domínio é a primeira base de conhecimento; não é imutável nem precisa prever necessidades futuras. Ao surgir a necessidade de ler o nível e enviar mensagens, introduzimos contratos mínimos e adapters. O design permite testar o fluxo antes de possuir hardware, e preservar o negócio se o meio de medição mudar.
 
-Domain First não significa projetar todo o sistema antecipadamente: o domínio poderá evoluir conforme as necessidades surgirem. A primeira fase é uma base de regras, não uma afirmação de que o domínio esteja definitivo ou completo para produção.
-
-| Abordagem | Benefício | Trade-off | Decisão |
+| Alternativa | Feedback | Isolamento de regras | Decisão |
 |---|---|---|---|
-| Implementar hardware primeiro | Feedback físico imediato | Regras misturadas com acesso ao dispositivo; testes dependentes do sensor | Não no início |
-| Construir todas as camadas horizontalmente | Separação clara no papel | Infraestrutura prematura; valor demora a aparecer | Não |
-| Domain First, depois fatias verticais | Regras testáveis e entregas incrementais | Integração e limitações reais ficam para fases posteriores | Adotada |
+| Tudo no script do ESP32 | Rápido em bancada | Baixo; depende de hardware | Apenas diagnóstico |
+| Construir todas as camadas antes de uma entrega | Tardio | Alto no papel | Evitada |
+| Domínio + fluxo simulado + integração progressiva | Incremental | Alto | Adotada |
 
-## 2. Estrutura observada no projeto
+## 2. Estrutura observada (resumo)
 
 ```text
-smart-watert-tank/                   # Nome do diretório no ZIP
-├── .gitignore
-├── README.md
-├── pyproject.toml
-├── requirements-dev.txt
-├── src/
-│   ├── __init__.py
-│   └── domain/
-│       ├── __init__.py
-│       ├── water_tank.py
-│       ├── water_level_status.py
-│       └── water_level_policy.py
-└── tests/
-    └── unit/
-        ├── conftest.py
-        ├── test_water_tank.py
-        └── test_water_level_policy.py
+src/
+├── domain/
+│   ├── water_tank.py
+│   ├── water_level_policy.py
+│   └── water_level_status.py
+├── application/
+│   ├── monitor_water_level.py
+│   ├── water_level_report.py
+│   ├── notification_policy.py
+│   ├── notify_water_level.py
+│   ├── run_monitoring_cycle.py
+│   └── ports/
+│       ├── notification_port.py
+│       └── water_level_reader_port.py
+└── infrastructure/
+    ├── notifications/telegram_notifier.py
+    ├── readers/simulated_water_level_reader.py
+    ├── monitoring/monitoring_runner.py
+    └── sensors/
+        ├── ultrasonic_distance_reader.py
+        ├── ultrasonic_water_level_reader.py
+        └── level_from_distance.py    # AUSENTE no ZIP; recuperação proposta
+tests/
+├── fakes/
+│   ├── fake_notifier.py
+│   └── fake_water_level_reader.py
+└── unit/
+    ├── conftest.py
+    ├── domain/
+    ├── application/
+    ├── fakes/
+    └── infrastructure/
+        ├── monitoring/
+        ├── notifications/
+        ├── readers/
+        └── sensors/
+scripts/
+├── smoke_monitoring.py
+└── hardware/
+    ├── hello.py
+    ├── check_echo_idle.py
+    └── read_distance.py
 ```
 
-O ZIP também continha .git e .venv. Não são necessários para os documentos entregues. A estrutura acima é a estrutura de código e configuração, não uma lista de todo o conteúdo do arquivo.
+Arquivos de inicialização foram omitidos da árvore resumida. Alguns subdiretórios de infraestrutura não têm `__init__.py`; os imports CPython funcionam via namespaces. Validar o empacotamento no MicroPython em vez de reorganizar sem evidência. O snapshot não tem `firmware/`, `boot.py`, `main.py`, dashboard, API de telemetria nem banco.
 
-Nenhuma camada Application, Infrastructure ou Presentation foi encontrada. Isso é coerente com a fase atual: ainda não temos portas e adaptadores implementados; a arquitetura hexagonal é a direção planejada, não uma integração já concluída.
-
-## 3. Modelo de domínio existente
-
-```mermaid
-classDiagram
-    class WaterTank {
-        -float _length
-        -float _width
-        -float _height
-        -float _overflow_height
-        -float _operational_height
-        +operational_height
-        +overflow_height
-        +validate_level(level)
-        +liters_per_centimeter() float
-        +volume_at(level) float
-        +physical_capacity() float
-        +overflow_capacity() float
-        +operational_capacity() float
-        +remaining_volume(level) float
-        +fill_percentage(level) float
-        +filling_time_minutes(level, net_flow_lph)
-        +time_until_overflow_minutes(level, net_flow_lph)
-        -_remaining_volume_until(level, target_volume) float
-        -_estimate_time_minutes(remaining_volume, net_flow_lph)
-    }
-    class WaterLevelPolicy {
-        -WaterTank _tank
-        -float _low_level
-        -float _almost_full_level
-        -float _critical_level
-        +classify(level) str
-    }
-    class WaterLevelStatus {
-        +LOW_LEVEL
-        +NORMAL
-        +ALMOST_FULL
-        +FULL
-        +CRITICAL
-        +OVERFLOW
-    }
-    WaterLevelPolicy --> WaterTank : consulta e valida
-    WaterLevelPolicy ..> WaterLevelStatus : retorna constante
-```
-
-### WaterTank — Information Expert
-
-Possui as dimensões e os limites físicos/operacionais necessários para realizar os cálculos. Não armazena a medição atual nem a vazão. Cada chamada recebe os valores variáveis como parâmetros, sem alterar a configuração da instância.
-
-* Não é formalmente uma entidade DDD com identidade persistente; não possui ID nem ciclo de vida de persistência.
-* Seus atributos com prefixo `_` são internos por convenção, não inacessíveis; as propriedades de altura são expostas para leitura.
-* A construção garante as invariantes de configuração para entradas numéricas finitas representativas.
-
-### WaterLevelPolicy — Política de classificação
-
-Possui critérios de monitoramento, usa as alturas já armazenadas na caixa e delega a validação física a `tank.validate_level()`. É uma composição unidirecional: a caixa desconhece a política.
-
-A política não precisa calcular volume para classificar altura. Isso evita duplicar a regra de validade ou executar um cálculo desnecessário. Não envia notificações nem mantém estado anterior.
-
-### WaterLevelStatus — Vocabulário
-
-Classe simples com seis constantes de texto. Evita espalhar literais por todo o domínio; não é um Enum real e não impõe tipos fechados. A escolha reduz dependências até verificarmos a distribuição de MicroPython.
-
-## 4. Grafo real das chamadas principais
+## 3. Grafo do fluxo e direção de dependência
 
 ```mermaid
 flowchart TD
-    PC["physical_capacity"] --> V["volume_at"]
-    OC["operational_capacity"] --> V
-    XC["overflow_capacity"] --> V
-    V --> VL["validate_level"]
-    V --> LCM["liters_per_centimeter"]
-    FP["fill_percentage"] --> V
-    FP --> OC
-    RV["remaining_volume"] --> OC
-    RV --> R["_remaining_volume_until"]
-    R --> V
-    FT["filling_time_minutes"] --> RV
-    FT --> E["_estimate_time_minutes (static)"]
-    OT["time_until_overflow_minutes"] --> XC
-    OT --> R
-    OT --> E
-    P["WaterLevelPolicy.classify"] --> VL
-    P --> H["operational_height / overflow_height"]
-    P --> S["WaterLevelStatus"]
+    R["Runner / composition root"] --> C["RunMonitoringCycle"]
+    C --> P["WaterLevelReaderPort"]
+    S["SimulatedWaterLevelReader"] -. implementa .-> P
+    U["UltrasonicWaterLevelReader (incompleto no ZIP)"] -. implementa .-> P
+    U --> D["UltrasonicDistanceReader"]
+    U --> G["level_from_distance (ausente; proposta)"]
+    D --> F["Callable: pulso em µs"]
+    H["machine.Pin / time_pulse_us: script de bancada"] -. futuro adapter .-> F
+    C --> M["MonitorWaterLevel"]
+    M --> T["WaterTank"]
+    M --> W["WaterLevelPolicy"]
+    W --> T
+    M --> DTO["WaterLevelReport"]
+    C --> N["NotifyWaterLevel"]
+    N --> NP["NotificationPolicy"]
+    N --> O["NotificationPort"]
+    TN["TelegramNotifier CPython"] -. implementa .-> O
+    FN["FakeNotifier"] -. implementa .-> O
+    C --> DTO
 ```
 
-A interface pública fala a linguagem do negócio. Os métodos privados centralizam conhecimentos compartilhados. Os testes exercitam os métodos públicos sem depender de detalhes privados.
+As setas sólidas mostram dependências/chamadas; as pontilhadas indicam implementação de contrato ou ligação futura, não um fluxo físico hoje em produção.
 
-## 5. Princípios e evidências práticas
+- **Domínio:** `WaterTank` calcula geometria, capacidades, percentual e tempos; `WaterLevelPolicy` valida e classifica via caixa; `WaterLevelStatus` centraliza constantes. Sem import de infraestrutura.
+- **Aplicação:** `MonitorWaterLevel.execute` recebe nível e vazão opcional; retorna `WaterLevelReport` (objeto simples). `NotificationPolicy` decide conteúdo/necessidade de alertas sem rede. `NotifyWaterLevel` contém estado de deduplicação em memória e invoca o notificador. `RunMonitoringCycle` compõe leitura, cálculo e notificação.
+- **Portas:** são contratos mínimos definidos do lado consumidor. `NotificationPort.send` e `WaterLevelReaderPort.read_level_cm` possuem corpos que apenas lançam `NotImplementedError`; não implementam regra ou integração. O caso de uso expõe sua entrada pública via `execute`. Embora a leitura traga dados para dentro da aplicação, na terminologia hexagonal ela é uma porta de saída/driven quando o caso de uso solicita a leitura.
+- **Infraestrutura:** adapters de leitura simulado/físico, Telegram, runner e detalhes de I/O. `machine` ainda reside nos scripts diagnósticos. A matemática de distância → nível não define regras de caixa cheia.
+- **Composição:** instanciar uma caixa e uma política coerentes, readers, notificador e único caso de uso de notificação para preservar seu estado. Não introduzir container de DI ou factories genéricas sem necessidade.
+- **Apresentação:** console no runner; Telegram escapa HTML e aplica negrito nas duas primeiras linhas. Icons ainda estão em `NotifyWaterLevel`; separar apresentação específica de canal é evolução, não estado atual.
 
-| Conceito | Como se manifesta no código | Limitação / cuidado |
-|---|---|---|
-| TDD | Evolução por casos de negócio, cobertura de extremos e refatoração | A suíte atual não prova por si só que todo commit foi escrito test-first |
-| KISS | Três classes simples no domínio | Simples não significa deixar invariantes sem teste |
-| YAGNI | Sem entidades de bomba, persistência, factories e interfaces prematuras | Rever quando existir consumidor concreto |
-| DRY | `volume_at`, `validate_level`, `_remaining_volume_until`, `_estimate_time_minutes` | Evitar confundir repetição sintática com duplicação de conhecimento |
-| SRP | Separação da política de classificação e dos cálculos da caixa | Limite operacional ainda vive na caixa, decisão pragmática |
-| GRASP / Information Expert | A caixa calcula com seus próprios dados | Um estimador independente pode surgir com histórico e algoritmos mais complexos |
-| Composição | `WaterLevelPolicy` recebe `WaterTank` | Não duplicar a configuração em dois objetos |
-| Encapsulamento | Propriedades, atributos e métodos internos | Python não torna os atributos privados por prefixo |
-| Ubiquitous Language | `volume_at`, `filling_time_minutes`, `time_until_overflow_minutes` | Unidades explícitas nos nomes ajudam a evitar ambiguidades |
-| Separation of Concerns | Domínio rejeita valores inválidos; futura aplicação orquestra mensagens | Conversão e falha de protocolo pertencem a adaptadores |
-| Dependência para dentro | O domínio não importa bibliotecas de sensor, bot, HTTP ou banco | Portas e inversão ainda serão implementadas |
-| Arquitetura evolutiva | Novo padrão é adotado quando há evidência concreta | Não tratar o desenho atual como arquitetura final |
-
-## 6. Fluxo futuro — primeira entrega funcional
-
-A primeira entrega deve funcionar com níveis simulados e, posteriormente, trocar o adaptador de entrada por leitura física.
+## 4. Sequência real em CPython
 
 ```mermaid
-flowchart TD
-    CLI["Entrada manual / simulada"] --> UC["Application: MonitorWaterLevel"]
-    SENSOR["ESP32 + sensor (fase posterior)"] --> UC
-    UC --> T["Domain: WaterTank"]
-    UC --> P["Domain: WaterLevelPolicy"]
-    UC --> OUT["Application: NotificationPort"]
-    FAKE["FakeNotifier (testes)"] -. implementa .-> OUT
-    TG["TelegramNotifier (infraestrutura)"] -. implementa .-> OUT
-    UC --> RESULT["Resultado para dashboard / console"]
+sequenceDiagram
+    participant R as Runner
+    participant C as RunMonitoringCycle
+    participant L as WaterLevelReaderPort
+    participant M as MonitorWaterLevel
+    participant N as NotifyWaterLevel
+    participant A as NotificationPort
+    R->>C: execute(pump_running, net_flow_lph)
+    C->>L: read_level_cm()
+    L-->>C: nível em cm
+    C->>M: execute(level, net_flow_lph)
+    M-->>C: WaterLevelReport
+    C->>N: execute(report, pump_running)
+    alt alerta ativo ainda não entregue
+        N->>A: send(message)
+        A-->>N: retorno sem erro
+    end
+    C-->>R: report
 ```
 
-**Somente WaterTank, WaterLevelPolicy e WaterLevelStatus existem no ZIP.** O restante é uma proposta de evolução.
+Se a leitura falhar com `WaterLevelReadError`, o ciclo não calcula/avisa um nível inexistente. Se `send` falhar com `NotificationDeliveryError`, o ciclo não devolve relatório nesse caminho; o runner captura essas exceções e continua em condições seguintes. A tentativa de envio não é marcada como entregue. Não há tratamento geral de falhas, timeout global, proteção contra indisponibilidade prolongada nem aviso específico de sensor offline. O fluxo é síncrono: HTTP pode bloquear temporariamente a leitura; avaliar desacoplamento apenas com requisito e testes.
 
-### Responsabilidades por camada
+`smoke_monitoring.py` é um ensaio separado: usa nível manual/simulado e chama notificação por mudança de status, sem usar `RunMonitoringCycle`. Sua porcentagem exibida é física (altura/67), ao contrário do percentual operacional do relatório; alinhar ou rotular explicitamente antes de reusar em dashboard.
 
-| Camada | Faz | Não faz |
-|---|---|---|
-| Domain | Calcula, valida e classifica | HTTP, leitura de GPIO, strings de protocolo, controle de repetição de mensagens |
-| Application | Orquestra caso de uso, trata resultados e falhas, decide quando notificar | Reimplementa matemática do domínio, conhece token de API |
-| Ports | Define contratos necessários para comunicar ou ler dados | Impõe um framework sem necessidade |
-| Infrastructure | Converte distância em nível, integra Wi-Fi e notificações, lida com timeouts | Decide por conta própria o significado de FULL/CRITICAL |
-| Presentation | Exibe/formata resultados, mostra última atualização e condição da leitura | Altera silenciosamente os dados de negócio |
+## 5. Fronteira do sensor — próximo incremento
 
-A primeira US13 deve começar com `MonitorWaterLevel` recebendo nível e vazão manualmente, sem dependência de notificador. Testar orquestração pelo resultado observável. Só introduzir a porta de saída quando o caso de uso tiver necessidade de emitir notificação.
+```text
+Aquisição de pulso (GPIO; µs)
+    → UltrasonicDistanceReader (distância; cm)
+    → level_from_distance (altura do sensor, distância, altura física)
+    → UltrasonicWaterLevelReader (contrato de leitura; nível; cm)
+    → RunMonitoringCycle
+```
 
-### Pontos de design que devem ser revisitados na fase 02
+A aquisição real ainda não foi encapsulada como um callable de produção. Os scripts são úteis para investigar erro de alimentação, ECHO alto ou timeouts. Manter 0,0343 cm/µs, limites nominais 20–800 cm e timeout de bancada separados das alturas do domínio. Ver [hardware](hardware-validation.md). A correção proposta adiciona a função pura que faltava (US21.1), com testes de configuração e de leitura. Não impõe altura de 90 cm ao produto; ela é um cenário de teste de montagem elevada.
 
-- DTO de resultado: discutir se um objeto de resultado, dicionário ou outra representação facilita consumo e tipagem.
-- Injeção de dependências: caixa e política configuradas consistentemente no ponto de composição.
-- Uma leitura inválida não equivale a nível zero. O caso de uso deve tornar o erro visível e não gerar mensagem falsa de caixa normal.
-- O envio de mensagem não deve bloquear o monitoramento de nível; para alertas críticos será necessário lidar com tempo-limite, fila/repetição e falhas.
-- A ausência de vazão conhecida não impede classificação de segurança. O resultado de estimativa deve ser apresentado como indisponível, sem inventar vazão.
-- Estado da bomba: inicialmente manual ou desconhecido, não deduzir automaticamente uma condição física só pela classificação.
-- Deduplicação, rearme/histerese e repetição de alertas precisam de estado e tempo; não pertencem à política de classificação pura.
-- Credenciais e tokens devem ficar fora do código versionado. Nenhuma API real foi chamada nesta fase.
+## 6. Testes e portabilidade
 
-## 7. Restrições de implantação (a validar)
+Testes espelham as camadas sob `tests/unit`; fakes reutilizáveis em `tests/fakes`. A suite injeta níveis, pulsos e respostas HTTP falsas; patch de sleep evita aguardar. Composição de objetos reais pequenos com fakes nas fronteiras evita mocks de regras do domínio. Não é necessário Docker para esses testes. Banco, broker, containers e Hypothesis serão avaliados se houver demandas concretas.
 
-- MicroPython é o alvo, mas o código foi testado apenas em CPython 3.12 nesta auditoria. Validar suporte a `math.isfinite`, anotações (inclusive `float | None`), propriedades, imports e consumo de memória no firmware escolhido.
-- A zona cega, o ângulo e a precisão da versão JSN-SR04T/AJ-SR04 precisam ser medidos. A montagem diretamente na borda seria problemática para sensores com zona cega maior que a distância disponível; avaliar instalação elevada, sem prejudicar o fechamento e a higiene da caixa.
-- Não considerar leituras simuladas como calibração. O projeto depende de validação física próxima aos limiares 55, 59, 61 e 62,5 cm.
-- Hardware, integração Wi-Fi e serviços de mensagens dependem de testes e verificação das condições vigentes quando forem escolhidos.
-- Não há circuito de acionamento da bomba neste escopo. Pressupor que uma notificação chegou ou foi atendida pode gerar risco; a instalação exige proteção independente.
+O alvo é ESP32 com MicroPython. A execução de scripts em bancada foi reportada pelo titular, mas o pacote completo ainda não foi executado no ESP32. `urllib.request`, `http.client`, `html`, `collections.abc` e outras dependências/recursos atuais de CPython devem ser testados/substituídos na fronteira embarcada. Verificar `math.isfinite`, anotações de tipo, imports, TLS, memória e credenciais. Uma arquitetura possível é processamento e notificações no ESP32; outra é transmitir nível a um serviço CPython. Decisão de implantação pendente, guiada pelo teste mínimo de compatibilidade e pelos requisitos de operação sem computador.
 
-## 8. Qualidade e governança
+## 7. Segurança e disponibilidade
 
-- O processo de desenvolvimento segue RED → GREEN → REFACTOR, preservando os contratos públicos.
-- Resultados esperados dos testes de exemplo devem ser independentes das funções que estamos verificando.
-- Assinaturas Git, tags e decisões registradas contribuem para rastreabilidade; não comprovam isoladamente titularidade intelectual.
-- O arquivo de dependências é de desenvolvimento, não de firmware. Fixar versões posteriormente, documentar versões verificadas e evitar arquivar ambientes virtuais nas entregas.
-- O índice histórico de decisões está em [ADRs](adr/core-domain-decisions.md); o estado de testes e as pendências estão em [progresso](progress.md).
+O sistema informa; não aciona bomba. Estado da bomba é informado (`True`, `False`, `None`), não inferido. A confirmação de API não confirma recebimento pelo usuário ou ação física. Leituras inválidas, sensor desconectado, falha de rede e reinício precisam ser observáveis; o estado atual é volátil. Proteção física independente e calibração real são condições para confiar na instalação. Nenhuma alteração física está autorizada pela documentação.
 
+Veja [regras de negócio](business-rules.md), [estado de qualidade e pendências](progress.md) e [ADRs atuais](adr/application-and-hardware-decisions.md).

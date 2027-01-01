@@ -1,6 +1,6 @@
-# Regras de negócio — Core Domain
+# Regras de negócio — domínio e notificação
 
-**Referência:** US01–US12 · 28/12/2026  
+**Referência:** US01–US21 em andamento · 31/12/2026  
 **Escopo:** monitoramento de caixas de seção retangular constante; não inclui avaliação hidráulica da instalação, automação da bomba ou integração real com sensores.
 
 ## 1. Dados e premissas
@@ -22,7 +22,7 @@
 
 Os valores da caixa não são constantes universais. São parâmetros de criação de `WaterTank` e `WaterLevelPolicy`, ou entradas para cada cálculo. A área interna de 125 × 116 cm é assumida constante. Paredes inclinadas, cantos arredondados e outras geometrias exigem outro modelo ou calibração de volume.
 
-O nível é a altura da água **a partir do fundo da caixa**, em centímetros. A futura leitura bruta de distância do sensor não é o nível: a conversão deve considerar a montagem e a calibração.
+O nível é a altura da água **a partir do fundo da caixa**, em centímetros. A leitura bruta de distância do sensor não é o nível: a conversão deve considerar a montagem e a calibração.
 
 A vazão líquida (L/h) é entrada menos saída. A estimativa não presume que o sensor ou a bomba já esteja integrado. A regra aproximada antiga de 2 min/cm é útil manualmente, mas o software utiliza a vazão informada.
 
@@ -89,7 +89,7 @@ Invariante de configuração:
 
 A tabela abaixo usa a configuração da caixa de referência.
 
-| Intervalo de nível (cm) | Estado | Interpretação e comunicação futura |
+| Intervalo de nível (cm) | Estado | Interpretação e comunicação |
 |---|---|---|
 | 0 ≤ h ≤ 20 | LOW_LEVEL | Nível baixo; verificar necessidade de abastecer |
 | 20 < h < 55 | NORMAL | Monitoramento normal |
@@ -99,7 +99,7 @@ A tabela abaixo usa a configuração da caixa de referência.
 | 62,5 ≤ h ≤ 67 | OVERFLOW | Altura do ladrão atingida; emergência e verificação |
 | h fora de [0, 67] ou não finito | Inválido | ValueError; a aplicação tratará a falha |
 
-`WaterLevelPolicy` classifica a leitura, não comanda a bomba nem envia mensagens. A decisão de notificar, repetir ou considerar a situação da bomba será implementada na aplicação. O código atual não define um estado SENSOR_ERROR; uma leitura inválida gera exceção.
+`WaterLevelPolicy` classifica a leitura, não comanda a bomba nem envia mensagens. A decisão de notificar e considerar a situação informada da bomba está implementada em NotificationPolicy; NotifyWaterLevel deduplica o alerta ativo em memória. O código atual não define um estado SENSOR_ERROR; uma leitura inválida gera exceção.
 
 O intervalo de 5–10 cm entre o ladrão e a borda, discutido como possível recomendação de instalação, **não foi incorporado**. Sua aplicabilidade técnica não foi verificada. A caixa medida tem 4,5 cm. O monitoramento não deve recusar uma instalação representável somente por não cumprir uma recomendação de projeto. A aceitação matemática não é certificação de segurança hidráulica.
 
@@ -148,5 +148,35 @@ Valores da caixa real configurada e vazão líquida constante de 460 L/h. Valore
 | Crítico → ladrão | 1,5 cm | 21,75 L | 2,66 min |
 | Ladrão → borda física | 4,5 cm | 65,25 L | Não inferir tempo: o escoamento do ladrão altera a vazão efetiva |
 
-São estimativas condicionais, não margens garantidas. O alerta de 59 cm é de desligamento, e o de 61 cm é urgente — não se deve aguardar o alerta crítico para desligar a bomba. O sistema futuro precisa considerar erro de leitura, latência, ondas na superfície, indisponibilidade de rede e tempo de resposta humano. Proteção física independente e revisão da instalação permanecem necessárias. O escopo não inclui operar a bomba de 220 V.
+São estimativas condicionais, não margens garantidas. O alerta de 59 cm é de desligamento, e o de 61 cm é urgente — não se deve aguardar o alerta crítico para desligar a bomba. A instalação e as próximas entregas precisam considerar erro de leitura, latência, ondas na superfície, indisponibilidade de rede e tempo de resposta humano. Proteção física independente e revisão da instalação permanecem necessárias. O escopo não inclui operar a bomba de 220 V.
 
+
+
+## 8. Política de notificação (US14–US18)
+
+Contrato observado em `NotificationPolicy.message_for(status, pump_running)`:
+
+| Estado | Bomba ligada (True) | Desligada (False) | Desconhecida (None) |
+|---|---|---|---|
+| LOW_LEVEL | Sem alerta | Avisar para verificar necessidade de ligar | Avisar para verificar necessidade de ligar |
+| NORMAL | Sem alerta | Sem alerta | Sem alerta |
+| ALMOST_FULL | Pré-alerta de interrupção | Sem alerta | Pré-alerta de interrupção |
+| FULL | Avisar para desligar se ligada | Sem alerta | Avisar para desligar se ligada |
+| CRITICAL | URGENTE | URGENTE | URGENTE |
+| OVERFLOW | EMERGÊNCIA | EMERGÊNCIA | EMERGÊNCIA |
+
+CRITICAL e OVERFLOW não são suprimidos pela informação de bomba desligada. Uma classificação desconhecida gera ValueError. Estado desconhecido significa ausência de informação, não bomba desligada. A aplicação não modifica o estado físico da bomba.
+
+### Emissão e deduplicação
+
+- A chave do alerta ativo é `(status, message)` (ou None se não há mensagem).
+- A mesma chave já entregue não é reenviada a cada leitura; alterações de nível dentro do mesmo estado não bastam por si sós para reenviar.
+- Uma transição de chave, inclusive para None, rearma a emissão. Se o notificador levantar exceção, a entrega não é marcada como concluída e outra execução pode tentar de novo.
+- Estado mantido na instância; reinício perde deduplicação. Não há lembretes periódicos, histerese, armazenamento de alertas, confirmação humana ou garantia de entrega.
+- Uma leitura inválida deve interromper o ciclo como erro, nunca virar nível zero ou reutilizar relatório antigo como se fosse atual. O runner atualmente só registra falha de leitura no console; alerta de indisponibilidade e identificação da última leitura válida permanecem pendentes.
+
+### Conversão técnica (não é regra de domínio)
+
+Distância = pulso × 0,0343 / 2 (cm, pulso em µs); nível = altura do sensor em relação ao fundo − distância. A constante acústica é uma aproximação; condições ambientais e calibração podem afetá-la. O módulo de conversão de nível falta no ZIP; a recuperação proposta centraliza essa geometria, rejeita configurações ou distâncias inválidas sem truncar o nível e conserva exatamente os limites de negócio acima. O domínio não conhece os GPIOs, a faixa nominal do AJ-SR04M ou a altura do sensor.
+
+A altura de sensor de 90 cm usada nos testes é ilustrativa. A instalação real está pendente de medidas e teste de água. Não tratar tolerância matemática de testes (0,02 cm) como precisão física do sensor.

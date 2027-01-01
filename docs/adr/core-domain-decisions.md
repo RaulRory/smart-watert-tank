@@ -5,6 +5,8 @@
 
 Esta coleção documenta o contexto, alternativas, critérios, decisão, consequências e condições que justificariam mudar a arquitetura. As avaliações Alta/Média/Baixa são qualitativas, específicas deste MVP; não são pontuações universais de qualidade.
 
+> **Nota de atualização (31/12/2026):** este arquivo é histórico, correspondente à auditoria do Core Domain de 28/12. As decisões posteriores, incluindo a execução parcial dos ADRs 002 e 015, estão em [ADRs de aplicação e hardware](application-and-hardware-decisions.md). Afirmações de ausência de integração abaixo referem-se àquele baseline, não ao snapshot atual.
+
 ## Índice
 
 | ADR | Decisão | US | Status |
